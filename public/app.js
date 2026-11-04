@@ -749,7 +749,7 @@ function renderServices() {
   if (!selectedServiceModel) {
     content.innerHTML = `${pageHeading('CATÁLOGO', 'Serviços por modelo', 'Selecione um aparelho para consultar e cadastrar os reparos.', '<button class="ghost-button" data-action="bulk-service">Cadastro em massa</button><button class="primary-button" data-action="new-device-model">＋ Novo modelo</button>')}
       <div class="service-model-summary"><span>${models.length} ${models.length === 1 ? 'modelo' : 'modelos'}</span><span>${state.services.length} ${state.services.length === 1 ? 'serviço cadastrado' : 'serviços cadastrados'}</span></div>
-      ${models.length ? `<div class="service-model-grid">${models.map(model => `<button class="service-model-card" data-action="open-service-model" data-model="${esc(model)}"><span class="service-model-glyph" aria-hidden="true">▣</span><span><strong>${esc(model)}</strong><small>${servicesForModel(model).length} ${servicesForModel(model).length === 1 ? 'reparo cadastrado' : 'reparos cadastrados'}</small></span><span aria-hidden="true">↗</span></button>`).join('')}</div>` : `<div class="empty-state"><span class="empty-state-icon">▣</span><h2>Nenhum modelo cadastrado</h2><p>Cadastre o primeiro aparelho para montar sua ficha de reparos.</p><button class="primary-button" data-action="new-device-model">Cadastrar modelo</button></div>`}`;
+      ${models.length ? `<div class="service-model-grid">${models.map(model => `<article class="service-model-tile"><button class="service-model-card" data-action="open-service-model" data-model="${esc(model)}"><span class="service-model-glyph" aria-hidden="true">▣</span><span><strong>${esc(model)}</strong><small>${servicesForModel(model).length} ${servicesForModel(model).length === 1 ? 'reparo cadastrado' : 'reparos cadastrados'}</small></span><span aria-hidden="true">↗</span></button>${currentAccess.admin ? `<button class="service-model-delete" type="button" data-action="delete-device-model" data-model="${esc(model)}" aria-label="Excluir modelo ${esc(model)}" title="Excluir modelo">×</button>` : ''}</article>`).join('')}</div>` : `<div class="empty-state"><span class="empty-state-icon">▣</span><h2>Nenhum modelo cadastrado</h2><p>Cadastre o primeiro aparelho para montar sua ficha de reparos.</p><button class="primary-button" data-action="new-device-model">Cadastrar modelo</button></div>`}`;
     return;
   }
   const list = servicesForModel(selectedServiceModel);
@@ -1951,6 +1951,50 @@ function deviceModelModal() {
     saveState(); closeModal(); navigate('services');
   });
 }
+function deleteDeviceModelModal(model) {
+  if (!currentAccess.admin) return toast('Somente o proprietário pode excluir modelos.', 'error');
+  if (!state.deviceModels.includes(model)) return toast('Modelo não encontrado. Atualize a página.', 'error');
+  const services = servicesForModel(model);
+  const linkedIds = new Set(services.map(service => service.id));
+  const linkedOrders = state.orders.filter(order => linkedIds.has(order.serviceId));
+  const photos = services.flatMap(service => service.photos || []).filter(photo => photo.storageId);
+  openModal(`Excluir ${model}`, 'CONFIRMAÇÃO DE EXCLUSÃO', `<form id="delete-device-model-form" class="form-grid"><div class="field full model-delete-summary"><p>Serão excluídos <strong>${esc(model)}</strong> e ${services.length} ${services.length === 1 ? 'serviço cadastrado' : 'serviços cadastrados'}. ${photos.length ? `${photos.length} ${photos.length === 1 ? 'foto também será excluída' : 'fotos também serão excluídas'}.` : 'Não há fotos anexadas.'}</p><p>${linkedOrders.length ? `${linkedOrders.length} ${linkedOrders.length === 1 ? 'ordem antiga permanecerá' : 'ordens antigas permanecerão'} no histórico com o nome do serviço.` : 'Nenhuma ordem antiga será afetada.'}</p></div><div class="field full"><label>Digite <strong>${esc(model)}</strong> para confirmar *</label><input name="confirmation" required autocomplete="off" spellcheck="false" aria-describedby="delete-model-help"><small class="field-help" id="delete-model-help">A exclusão não poderá ser desfeita pelo aplicativo.</small></div><div class="form-actions"><button class="ghost-button" type="button" data-action="close-modal">Cancelar</button><button class="primary-button model-delete-submit" type="submit">Excluir modelo e serviços</button></div></form>`);
+  document.querySelector('#delete-device-model-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target;
+    if (String(new FormData(form).get('confirmation') || '').trim() !== model) return toast('Digite o nome do modelo exatamente como exibido.', 'error');
+    if (!cloudConnection.authenticated) return toast('Entre novamente antes de excluir.', 'error');
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    const previous = { deviceModels: state.deviceModels, services: state.services, orders: state.orders, activity: state.activity };
+    state.orders = state.orders.map(order => linkedIds.has(order.serviceId)
+      ? { ...order, serviceName: order.serviceName || serviceName(order.serviceId, order) }
+      : order);
+    state.services = state.services.filter(service => service.model !== model);
+    state.deviceModels = state.deviceModels.filter(item => item !== model);
+    recordActivity('service', `Modelo excluído: ${model} (${services.length} serviços)`);
+    pendingStateRevision += 1;
+    try {
+      await flushStateSave();
+    } catch (error) {
+      state.deviceModels = previous.deviceModels;
+      state.services = previous.services;
+      state.orders = previous.orders;
+      state.activity = previous.activity;
+      pendingStateRevision = persistedStateRevision;
+      await loadRemoteState().catch(() => {});
+      if (state.deviceModels.includes(model)) {
+        button.disabled = false;
+        return toast(error.message || 'Não foi possível excluir o modelo no Supabase.', 'error');
+      }
+    }
+    const cleanup = await Promise.allSettled(photos.map(photo => deleteCompanyDocument(photo.storageId, 'services')));
+    const failures = cleanup.filter(result => result.status === 'rejected').length;
+    selectedServiceModel = '';
+    closeModal(); navigate('services');
+    toast(failures ? `Modelo excluído. ${failures} foto(s) não puderam ser removidas do armazenamento.` : 'Modelo e serviços excluídos.', failures ? 'error' : 'success');
+  });
+}
 function validServiceVideoUrl(value) {
   if (!value) return '';
   try { const url = new URL(value); return url.protocol === 'https:' ? url.toString() : ''; } catch { return ''; }
@@ -2776,6 +2820,7 @@ document.addEventListener('click', event => {
     case 'edit-product': productModal(state.products.find(item => item.id === id)); break;
     case 'new-device-model': deviceModelModal(); break;
     case 'open-service-model': selectedServiceModel = button.dataset.model || ''; renderServices(); break;
+    case 'delete-device-model': deleteDeviceModelModal(button.dataset.model || ''); break;
     case 'back-service-models': selectedServiceModel = ''; renderServices(); break;
     case 'bulk-service': bulkServiceModal(); break;
     case 'new-service': serviceModal({}, button.dataset.model || selectedServiceModel); break;

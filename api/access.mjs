@@ -79,6 +79,10 @@ function restoreCosts(value, old, catalog) {
 }
 export function mergeEmployeeState(current, submitted, access) {
   const next = structuredClone(current);
+  if (access.modules.includes('services') && Array.isArray(submitted.deviceModels)
+      && (current.deviceModels || []).some(model => !submitted.deviceModels.includes(model))) {
+    throw new ApiError(403, 'ADMIN_REQUIRED', 'Somente o proprietário pode excluir modelos de aparelho.');
+  }
   for (const key of new Set(access.modules.flatMap(m => collections[m] || []))) {
     if (Array.isArray(submitted[key])) next[key] = access.financial ? submitted[key] : restoreCosts(submitted[key], current[key], current);
   }

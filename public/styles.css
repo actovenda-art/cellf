@@ -734,9 +734,17 @@ kbd { font-size: 10px; color: #666e68; }
 .service-model-summary { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 20px; color:var(--muted); font-size:12px; }
 .service-model-summary span { padding:8px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; }
 .service-model-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(225px,1fr)); gap:14px; }
-.service-model-card { display:flex; align-items:center; gap:14px; min-height:112px; padding:18px; border:1px solid var(--line); border-radius:18px; background:#fff; color:var(--ink); text-align:left; cursor:pointer; transition:transform .2s,border-color .2s,box-shadow .2s; }
+.service-model-tile { position:relative; min-width:0; }
+.service-model-card { display:flex; align-items:center; gap:14px; width:100%; min-height:112px; padding:18px 55px 18px 18px; border:1px solid var(--line); border-radius:18px; background:#fff; color:var(--ink); text-align:left; cursor:pointer; transition:transform .2s,border-color .2s,box-shadow .2s; }
 .service-model-card:hover { transform:translateY(-3px); border-color:var(--accent); box-shadow:0 14px 32px rgba(20,36,22,.08); }
 .service-model-card:focus-visible { outline:3px solid #42b9e9; outline-offset:2px; }
+.service-model-delete { position:absolute; top:14px; right:14px; display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line); border-radius:10px; background:#fff; color:#5c625c; font-size:22px; line-height:1; cursor:pointer; }
+.service-model-delete:hover { border-color:#dd9a9a; background:#fff1f1; color:#ad3131; }
+.service-model-delete:focus-visible { outline:3px solid #42b9e9; outline-offset:2px; }
+.model-delete-summary { gap:8px; }
+.model-delete-summary p { margin:0; font-size:13px; line-height:1.55; }
+.model-delete-submit { background:#a32626; color:#fff; }
+.model-delete-submit:hover { background:#821b1b; }
 .service-model-glyph { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:12px; background:#eaf8bb; font-size:21px; }
 .service-model-card > span:nth-child(2) { flex:1; min-width:0; }
 .service-model-card strong,.service-model-card small { display:block; overflow-wrap:anywhere; }

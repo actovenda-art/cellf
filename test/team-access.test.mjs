@@ -10,6 +10,11 @@ const employee={id:'e493b8d8-505b-4c85-83d6-34323582a466',email:'tech@example.te
 const state={operationalDataVersion:'test',settings:{companyName:'CELLF',document:'123',managerName:'Owner',dailyRevenueGoal:1000},products:[{id:'p1',name:'Peça',cost:37,price:90,stock:2}],services:[],orders:[{id:'o1',value:130,serviceCost:37,parts:[{productId:'p1',cost:37,quantity:1}]}],sales:[{id:'s1',total:999}],payables:[{id:'bill',amount:800}],companyDocuments:[{id:'private'}],devices:[{id:'d1',published:true,status:'available',name:'Telefone',price:1200,purchasePrice:500,imei:'123456789012345',provenance:'Confidencial',photos:[]},{id:'d2',published:false,status:'available',name:'Oculto',price:99}]};
 state.serviceCatalogVersion='models-v1';
 state.deviceModels=[];
+test('colaborador não pode excluir modelos do catálogo', () => {
+  const current = { ...state, deviceModels: ['iPhone 11'], services: [{ id: 'tela-11', model: 'iPhone 11', name: 'Tela' }] };
+  const submitted = { ...current, deviceModels: [], services: [] };
+  assert.throws(() => mergeEmployeeState(current, submitted, { ...employee, modules: ['services'] }), { code: 'ADMIN_REQUIRED' });
+});
 function configure(t) {
   const names=['SUPABASE_URL','SUPABASE_SECRET_KEY','CELLF_ADMIN_EMAIL','CELLF_APP_PASSWORD','CELLF_APP_PASSWORD_HASH','CELLF_AUTH_SECRET'];
   const previous=Object.fromEntries(names.map(n=>[n,process.env[n]]));

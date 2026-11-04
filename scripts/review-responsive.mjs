@@ -33,6 +33,8 @@ try {
     const page = await context.newPage();
     page.on('pageerror', e => errors.push({ width, error: e.message }));
     page.on('console', e => {if(e.type()==='error' && !e.text().includes('401')) errors.push({width,error:e.text()});});
+    await page.route('**/api/branding*', route => route.fulfill({ json: { companyName: 'CELLF', slogan: 'Reparo e Comércio', branding: { primaryColor: '#d9f15a', secondaryColor: '#00aeef', logo: null } } }));
+    await page.route('**/api/shop*', route => route.fulfill({ json: { products: [], ratings: {}, deliverySlots: [], deliveryEnabled: false, signedIn: false, accounts: [], quotes: [] } }));
     await page.route('**/api/team',route=>route.fulfill({json:{users:[]}}));
     // Isolated browser fixtures: no reads or writes of production customer data.
     let saved = null;
@@ -84,6 +86,11 @@ try {
     await measure(page, `bulk-preview-${width}`);
     await page.locator('#bulk-confirm').click();
     await page.getByText('1 reparo cadastrado', { exact: true }).first().waitFor();
+    await page.locator('#app-content [data-action="delete-device-model"]').click();
+    await measure(page, `delete-device-model-${width}`);
+    await page.locator('#delete-device-model-form [name="confirmation"]').fill('iPhone 11');
+    await page.locator('#delete-device-model-form [type="submit"]').click();
+    await page.getByText('Nenhum modelo cadastrado').waitFor();
     for (const [view, action] of [['team','new-employee'],['devices','new-device'],['cash','cash-open']]) {
       if (await page.locator('#menu-button').isVisible()) await page.locator('#menu-button').click();
       await page.locator(`.nav-item[data-view="${view}"]`).click();
