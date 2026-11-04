@@ -77,12 +77,13 @@ test('o documento declara português brasileiro e codificação UTF-8', () => {
   assert.equal(charset?.charset.toUpperCase(), 'UTF-8');
 });
 
-test('a página oferece viewport responsivo sem bloquear ampliação', () => {
+test('a página mantém viewport responsivo com zoom desabilitado por solicitação', () => {
   const viewport = metaContent('viewport');
 
   assert.match(viewport, /width\s*=\s*device-width/iu);
   assert.match(viewport, /initial-scale\s*=\s*1(?:\.0)?/iu);
-  assert.doesNotMatch(viewport, /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?(?:,|$)/iu);
+  assert.match(viewport, /user-scalable\s*=\s*no/iu);
+  assert.match(viewport, /maximum-scale\s*=\s*1(?:\.0)?(?:,|$)/iu);
 });
 
 test('a identidade oficial Cellf aparece nos metadados e no título', () => {

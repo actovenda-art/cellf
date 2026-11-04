@@ -8,6 +8,8 @@ const COOKIE = 'cellf_customer';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const MAX_QUOTE_IMAGE = 850 * 1024;
 const RESERVATION_MS = 36 * 60_000;
+const DELIVERY_FEE = 6;
+const DELIVERY_AREA = 'Americana/SP';
 const CPF = /^\d{11}$/;
 const PIN = /^\d{4}$/;
 const stateId = () => getSupabaseConfig().stateId;
@@ -149,25 +151,21 @@ function validatedAddress(value) {
   if (!/^\d{8}$/.test(result.postalCode) || !result.street || !result.number || !result.city || !/^[A-Za-z]{2}$/.test(result.state)) throw new ApiError(400, 'INVALID_ADDRESS', 'Informe CEP, rua, número, cidade e UF para entrega.');
   return result;
 }
-function addressText(address) { return `${address.street}, ${address.number}, ${address.neighborhood}, ${address.city} - ${address.state}, ${address.postalCode}, Brasil`; }
-async function deliveryPrice(state, address) {
-  const key = String(process.env.GOOGLE_MAPS_API_KEY || '').trim();
-  const rate = Number(state.settings?.deliveryPricePerKm);
-  const origin = [state.settings?.address, state.settings?.city, state.settings?.postalCode, 'Brasil'].filter(Boolean).join(', ');
-  if (!key || !Number.isFinite(rate) || rate <= 0 || !state.settings?.address || !state.settings?.city) throw new ApiError(503, 'DELIVERY_NOT_CONFIGURED', 'A entrega aguarda a chave Google Maps, o endereço da loja e o valor por km configurados pelo proprietário.');
+async function deliveryPrice(address) {
+  if (address.city.trim().toLocaleLowerCase('pt-BR') !== 'americana' || address.state.trim().toUpperCase() !== 'SP') {
+    throw new ApiError(422, 'OUTSIDE_DELIVERY_AREA', `A entrega está disponível apenas em ${DELIVERY_AREA}.`);
+  }
   let response;
   try {
-    response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'routes.distanceMeters' },
-      body: JSON.stringify({ origin: { address: origin }, destination: { address: addressText(address) }, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE', languageCode: 'pt-BR', regionCode: 'BR' }),
-      signal: AbortSignal.timeout(12_000)
-    });
-  } catch { throw new ApiError(503, 'ROUTE_UNAVAILABLE', 'Não foi possível calcular a rota de entrega agora. Tente novamente.'); }
+    response = await fetch(`https://viacep.com.br/ws/${address.postalCode}/json/`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6_000) });
+  } catch { throw new ApiError(503, 'POSTAL_CODE_UNAVAILABLE', 'Não foi possível conferir o CEP agora. Tente novamente.'); }
+  if (!response.ok) throw new ApiError(503, 'POSTAL_CODE_UNAVAILABLE', 'Não foi possível conferir o CEP agora. Tente novamente.');
   const data = await response.json().catch(() => ({}));
-  const distanceMeters = Number(data.routes?.[0]?.distanceMeters);
-  if (!response.ok || !Number.isFinite(distanceMeters) || distanceMeters <= 0) throw new ApiError(422, 'ROUTE_NOT_FOUND', 'Não foi encontrada uma rota de carro até esse endereço. Confira os dados informados.');
-  const km = Math.ceil(distanceMeters / 100) / 10;
-  return { km, fee: money(km * rate), rate: money(rate) };
+  if (data.erro) throw new ApiError(422, 'INVALID_POSTAL_CODE', 'O CEP informado não foi encontrado. Confira os dados de entrega.');
+  if (String(data.localidade || '').trim().toLocaleLowerCase('pt-BR') !== 'americana' || String(data.uf || '').trim().toUpperCase() !== 'SP') {
+    throw new ApiError(422, 'OUTSIDE_DELIVERY_AREA', `O CEP informado não pertence a ${DELIVERY_AREA}.`);
+  }
+  return { fee: DELIVERY_FEE, area: DELIVERY_AREA };
 }
 function stripeClient() {
   if (!isStripeConfigured()) throw new ApiError(503, 'STRIPE_NOT_CONFIGURED', 'A Stripe ainda não está configurada para pagamentos.');
@@ -202,7 +200,7 @@ async function uploadQuoteImage(data, id, side) {
 async function handleGet(request, response, operation, createClient) {
   if (operation === 'catalog') {
     const state = (await readMain()).state;
-    return sendJson(response, 200, { products: availableProducts(state), ratings: ratingCounts(state), deliverySlots: deliverySlots(state), deliveryEnabled: Boolean(process.env.GOOGLE_MAPS_API_KEY && Number(state.settings?.deliveryPricePerKm) > 0 && state.settings?.address) });
+    return sendJson(response, 200, { products: availableProducts(state), ratings: ratingCounts(state), deliverySlots: deliverySlots(state), deliveryEnabled: true, deliveryFee: DELIVERY_FEE, deliveryArea: DELIVERY_AREA });
   }
   if (operation === 'session') {
     const account = await customerFor(request, false);
@@ -292,10 +290,10 @@ async function handlePost(request, response, operation, createClient) {
     return sendJson(response, 200, { signedIn: false });
   }
   if (operation === 'delivery-quote') {
+    await customerFor(request);
     const body = await readJsonBody(request, { maxBytes: 5 * 1024 });
-    const state = (await readMain()).state;
     const address = validatedAddress(body.address);
-    return sendJson(response, 200, await deliveryPrice(state, address));
+    return sendJson(response, 200, await deliveryPrice(address));
   }
   if (operation === 'checkout') {
     const account = await customerFor(request);
@@ -314,7 +312,7 @@ async function handlePost(request, response, operation, createClient) {
     const deliverySlotId = fulfillment === 'delivery' ? String(body.deliverySlotId || '') : '';
     const before = (await readMain()).state;
     if (fulfillment === 'delivery' && !deliverySlots(before).some(slot => slot.id === deliverySlotId)) throw new ApiError(409, 'SLOT_UNAVAILABLE', 'Escolha um horário de entrega disponível.');
-    const route = address ? await deliveryPrice(before, address) : { km: 0, fee: 0, rate: 0 };
+    const route = address ? await deliveryPrice(address) : { fee: 0 };
     const saleId = `web-${randomUUID()}`;
     const sale = await mutateMain(state => {
       const catalog = new Map(availableProducts(state).map(product => [product.id, product]));
@@ -328,7 +326,7 @@ async function handlePost(request, response, operation, createClient) {
       const total = money(subtotal + route.fee);
       if (!Number.isSafeInteger(Math.round(total * 100)) || total < 0.5 || total > 999_999.99) throw new ApiError(400, 'INVALID_TOTAL', 'O valor do pedido não pode ser processado.');
       const record = { id: saleId, shopAccountId: account.id, customerId: '', customer: account.name, customerDocument: account.cpf, customerPhone: account.phone,
-        items, subtotal, discount: 0, deliveryFee: route.fee, deliveryKm: route.km, deliveryRate: route.rate, total,
+        items, subtotal, discount: 0, deliveryFee: route.fee, total,
         attendanceType: fulfillment === 'delivery' ? 'delivery' : 'counter_sale', deliveryAddress: address, deliverySlotId, payment: 'stripe', status: 'pending_payment',
         warrantyDays: Number(state.settings?.warrantyDays || 0), createdAt: new Date().toISOString() };
       state.sales ||= []; state.sales.unshift(record);

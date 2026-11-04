@@ -130,7 +130,6 @@ const seed = {
     openingTime: '09:00',
     closingTime: '18:00',
     warrantyDays: 90,
-    deliveryPricePerKm: 0,
     deliverySlots: [],
     defaultDeadlineDays: 2,
     dailyRevenueGoal: 500,
@@ -1474,9 +1473,9 @@ function renderSettings() {
         </section>
         <section id="operacao" class="card settings-section" ${settingsPanelAttributes('operacao')}><header class="card-header"><div><p class="eyebrow">ASSISTÊNCIA TÉCNICA</p><h2>Operação e prazos</h2></div></header><div class="settings-grid form-grid"><div class="field"><label>ABERTURA</label><input name="openingTime" type="time" value="${esc(settings.openingTime)}"></div><div class="field"><label>FECHAMENTO</label><input name="closingTime" type="time" value="${esc(settings.closingTime)}"></div><div class="field"><label>GARANTIA PADRÃO (DIAS)</label><input name="warrantyDays" type="number" min="0" max="3650" value="${Number(settings.warrantyDays || 0)}"></div><div class="field"><label>PRAZO PADRÃO DE ENTREGA (DIAS)</label><input name="defaultDeadlineDays" type="number" min="0" max="365" value="${Number(settings.defaultDeadlineDays || 0)}"></div><div class="field"><label>META DIÁRIA DE FATURAMENTO (R$)</label><input name="dailyRevenueGoal" type="number" min="0" step="0.01" value="${Number(settings.dailyRevenueGoal || 0)}"></div><div class="field"><label>LINK DE AVALIAÇÃO DO GOOGLE</label><input name="googleReviewUrl" type="url" value="${esc(settings.googleReviewUrl || '')}" placeholder="https://g.page/r/.../review"><small class="field-help">Usado na mensagem de pós-venda enviada pelo WhatsApp.</small></div><div class="field full"><label>OBSERVAÇÕES PADRÃO DA ORDEM</label><textarea name="orderNotes">${esc(settings.orderNotes)}</textarea></div></div></section>
         <section id="loja" class="card settings-section shop-owner-settings" ${settingsPanelAttributes('loja')}>
-          <header class="card-header"><span class="settings-section-icon">${settingsIcon('building')}</span><div><h2>Loja online e entregas</h2><p>Publique produtos no estoque, configure o frete e acompanhe as solicitações.</p></div></header>
+          <header class="card-header"><span class="settings-section-icon">${settingsIcon('building')}</span><div><h2>Loja online e entregas</h2><p>Publique produtos no estoque, organize horários de entrega e acompanhe as solicitações.</p></div></header>
           ${currentAccess.admin ? `<div class="settings-grid form-grid">
-            <div class="field full"><label>PREÇO DA ENTREGA POR KM (R$)</label><input name="deliveryPricePerKm" type="number" min="0" max="1000" step="0.01" value="${Number(settings.deliveryPricePerKm || 0)}"><small class="field-help">A distância de carro é calculada pelo Google Maps entre o endereço da empresa e o endereço do pedido. Configure GOOGLE_MAPS_API_KEY no servidor; nunca coloque a chave no navegador.</small></div>
+            <div class="field full"><h3>Frete da loja online</h3><p>Entrega em qualquer endereço de Americana/SP por R$ 6,00. O CEP é conferido no checkout; retirada na loja é grátis.</p></div>
             <div class="field full"><h3>Horários disponíveis para entrega</h3><p>Escolha data, início, fim e quantos pedidos cabem no horário. Salve as configurações após adicionar ou remover.</p><div id="shop-delivery-slot-list" class="shop-owner-slot-list"></div></div>
             <div class="shop-owner-slot-form full"><div class="field"><label>DATA</label><input id="shop-slot-date" type="date"></div><div class="field"><label>INÍCIO</label><input id="shop-slot-start" type="time"></div><div class="field"><label>FIM</label><input id="shop-slot-end" type="time"></div><div class="field"><label>VAGAS</label><input id="shop-slot-capacity" type="number" min="1" max="50" value="1"></div><button type="button" class="ghost-button" id="shop-slot-add">Adicionar horário</button></div>
             <input type="hidden" id="shop-delivery-slots-json" name="deliverySlotsJson" value="${esc(JSON.stringify(settings.deliverySlots || []))}">
@@ -1552,7 +1551,6 @@ function renderSettings() {
       closingTime: String(form.get('closingTime') || '18:00'),
       warrantyDays: Number(form.get('warrantyDays') || 0),
       ...(currentAccess.admin ? {
-        deliveryPricePerKm: Number(form.get('deliveryPricePerKm') || 0),
         deliverySlots: JSON.parse(String(form.get('deliverySlotsJson') || '[]'))
       } : {}),
       defaultDeadlineDays: Number(form.get('defaultDeadlineDays') || 0),
@@ -2394,10 +2392,10 @@ function renderCloudAccess(mode = 'login', message = '') {
           </svg>
         </div>
         <a class="cellf-public-brand" href="/" aria-label="CELLF — início"><img src="/cellf-logo-brand.svg" alt="CELLF" width="1135" height="343"></a>
-        <nav aria-label="Navegação pública"><a href="/" ${storePage ? '' : 'aria-current="page"'}>Início</a><a href="/loja" ${storePage ? 'aria-current="page"' : ''}>Loja</a><button class="cellf-public-nav-action" type="button" data-open-shop-quote>Solicitar orçamento</button><button type="button" id="shop-account-button" class="shop-account-button">Minha conta ↗</button><button class="cellf-login-trigger" id="open-cellf-login" type="button" aria-haspopup="dialog" aria-controls="cellf-login-dialog">Login <span aria-hidden="true">↗</span></button></nav>
+        <nav aria-label="Navegação pública"><a href="/" ${storePage ? '' : 'aria-current="page"'}>Início</a><a href="/loja" ${storePage ? 'aria-current="page"' : ''}>Loja</a><button type="button" id="shop-account-button" class="shop-account-button">Minha conta ↗</button><button class="cellf-login-trigger" id="open-cellf-login" type="button" aria-haspopup="dialog" aria-controls="cellf-login-dialog">Login <span aria-hidden="true">↗</span></button></nav>
       </header>
     </div>
-    <nav class="cellf-public-mobile-nav" aria-label="Navegação pública no celular"><a href="/" ${storePage ? '' : 'aria-current="page"'}>Início</a><a href="/loja" ${storePage ? 'aria-current="page"' : ''}>Loja</a><button type="button" data-open-shop-quote>Orçamento</button></nav>
+    <nav class="cellf-public-mobile-nav" aria-label="Navegação pública no celular"><a href="/" ${storePage ? '' : 'aria-current="page"'}>Início</a><a href="/loja" ${storePage ? 'aria-current="page"' : ''}>Loja</a></nav>
     ${storePage ? '' : `
     <section class="cellf-public-hero" aria-labelledby="cellf-presentation-title">
       <div class="cellf-hero-copy"><p class="cellf-public-eyebrow"><span data-brand-name>CELLF</span> · <span data-brand-slogan>REPARO E COMÉRCIO</span></p><h1 id="cellf-presentation-title">Seu celular.<br>Seu dia.<br><span>Tudo conectado.</span></h1><p class="cellf-hero-description" data-brand-description>Reparo, compras e cuidado com o que conecta você. Na loja ou com entrega, a CELLF acompanha a sua rotina.</p><a class="cellf-public-cta" href="#cellf-services">Conheça nossos serviços <span aria-hidden="true">↓</span></a></div>
@@ -2408,9 +2406,9 @@ function renderCloudAccess(mode = 'login', message = '') {
       <article><span class="cellf-service-number">02 /</span><h3>Busca e leva</h3><p>Coleta e devolução do aparelho para você cuidar do reparo sem sair de casa.</p><span class="cellf-service-tag">Reparo com comodidade</span></article>
       <article><span class="cellf-service-number">03 /</span><h3>Venda balcão</h3><p>Visite a loja, conheça os produtos e faça sua compra com atendimento presencial.</p><span class="cellf-service-tag">Escolha de perto</span></article>
       <article><span class="cellf-service-number">04 /</span><h3>Serviço em loja</h3><p>Traga seu aparelho para avaliação e acompanhe as orientações para o reparo.</p><span class="cellf-service-tag">Cuidado com seu aparelho</span></article>
-    </div></section>
-    <section class="cellf-public-next" aria-label="Continue com a CELLF"><div><p class="cellf-public-eyebrow">ESCOLHA SEU PRÓXIMO PASSO</p><h2>Compre ou cuide do seu aparelho.</h2></div><div class="cellf-public-next-actions"><a href="/loja">Visitar loja <span aria-hidden="true">↗</span></a><button type="button" data-open-shop-quote>Solicitar orçamento <span aria-hidden="true">↗</span></button></div></section>`}
-    <footer class="cellf-public-footer"><strong><span data-brand-name>CELLF</span> <span data-brand-slogan>Reparo e Comércio</span></strong><p>Tecnologia que faz parte do seu dia.</p><a href="/loja">Loja online ↗</a><a href="/vitrine">Aparelhos disponíveis ↗</a><a href="#app-content">Voltar ao topo ↑</a></footer>
+    </div></section>`}
+    <section class="cellf-public-next" aria-label="Solicite um orçamento"><div><p class="cellf-public-eyebrow">ASSISTÊNCIA TÉCNICA</p><h2>Seu aparelho precisa de cuidado?</h2><p>Conte o que aconteceu e envie fotos para nossa equipe avaliar.</p></div><div class="cellf-public-next-actions"><button type="button" data-open-shop-quote>Solicitar orçamento <span aria-hidden="true">↗</span></button></div></section>
+    <footer class="cellf-public-footer"><a href="#app-content">Voltar ao topo ↑</a></footer>
     <dialog class="cellf-login-dialog" id="cellf-login-dialog" aria-labelledby="cloud-access-title"><button class="cellf-login-close" id="close-cellf-login" type="button" aria-label="Fechar login">×</button><section class="cloud-access-screen" aria-labelledby="cloud-access-title">
     <div class="cloud-access-card">
       <div class="cloud-brand"><img src="/cellf-logo-brand.svg" alt="Cellf — Reparo e Comércio" width="1135" height="343"></div>

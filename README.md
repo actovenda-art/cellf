@@ -20,7 +20,7 @@ Sistema de gestão para assistência técnica e comércio de celulares, com iden
 - **Aparelhos e vitrine:** cadastro, fotos, procedência, venda no PDV e vitrine pública em `/vitrine`.
 - **Documentação fiscal:** situação da habilitação e exportação do movimento para o contador; emissão fiscal não habilitada.
 - **Relatórios:** lucro real, margens, produtividade, conversão de orçamentos, oportunidades pendentes e valores recusados.
-- **Configurações:** sub-abas Empresa, Branding, Documentos, Loja online, Operação, Avisos e Privacidade. Empresa reúne cadastro, contato, endereço e administrador; Documentos reúne anexos empresariais; Branding oferece nome, slogan, cores e logo com prévia ao vivo. Loja online reúne entrega por km, horários, solicitações de orçamento e aprovação do histórico por CPF. O botão de salvar confirma a persistência na nuvem antes de anunciar sucesso.
+- **Configurações:** sub-abas Empresa, Branding, Documentos, Loja online, Operação, Avisos e Privacidade. Empresa reúne cadastro, contato, endereço e administrador; Documentos reúne anexos empresariais; Branding oferece nome, slogan, cores e logo com prévia ao vivo. Loja online informa o frete fixo de Americana/SP e reúne horários, solicitações de orçamento e aprovação do histórico por CPF. O botão de salvar confirma a persistência na nuvem antes de anunciar sucesso.
 - **Branding:** configurações no estado remoto, logos convertidas em PNG e enviadas ao escopo privado `branding/` do Supabase Storage. A API pública `/api/branding` expõe somente nome, slogan, cores e a logo selecionada, usada no sistema, apresentação, vitrine e documentos. Alterações exigem administrador. PNG, JPG, WebP e SVG de até 3 MB são otimizados para no máximo 1600 px e 2 MB; nenhuma logo é gravada em armazenamento local do navegador.
 
 A plataforma também oferece busca global, notificações, consulta de IMEI por proxy seguro, mensagens de WhatsApp por etapa, pós-venda com link para avaliação no Google e documentos profissionais em A4, bobina térmica de 80 mm e etiqueta de 58 mm. A impressão do navegador permite salvar orçamento e ordem de serviço em PDF. Toda a navegação é adaptada para computador, tablet e celular.
@@ -72,11 +72,11 @@ O navegador conversa apenas com as rotas da própria aplicação; a chave privil
 ## Configurar a loja e as entregas
 
 1. Em Produtos e estoque, edite cada produto destinado à vitrine, preencha a descrição e marque **Publicar este produto na loja online**. Somente itens com preço e estoque positivo aparecem.
-2. Em Configurações → Empresa, confira o endereço da loja. Em Configurações → Loja online, informe o preço por km e cadastre horários futuros com a quantidade de vagas; salve as configurações.
-3. Ative a **Routes API / Compute Routes** em um projeto Google Maps Platform com faturamento configurado. Cadastre `GOOGLE_MAPS_API_KEY` apenas nas variáveis do servidor/Vercel, restrita à Routes API; faça uma nova publicação. Sem chave ou sem rota válida, o checkout de entrega é bloqueado, mas a retirada continua disponível.
+2. Em Configurações → Loja online, cadastre horários futuros de entrega com a quantidade de vagas e salve as configurações. O frete da loja online é fixo em **R$ 6,00** para endereços de **Americana/SP**; retirada na loja é grátis.
+3. O servidor confere se o CEP de entrega pertence a Americana/SP usando o [ViaCEP](https://viacep.com.br/). Não é necessária uma chave do Google Maps. Se a conferência do CEP estiver indisponível, a entrega não é finalizada até uma nova tentativa.
 4. Em Configurações → Loja online, confirme pessoalmente a identidade de cada cliente antes de usar **Aprovar histórico**. O CPF e um PIN de quatro dígitos, por si só, não comprovam titularidade.
 
-O frete é recalculado no servidor com a distância de carro retornada pelo Google e o preço por km salvo pelo proprietário. Não há armazenamento local de dados do cliente nem do carrinho; o carrinho dura apenas durante a visita. Os pedidos de orçamento limitam tamanho e quantidade das fotos e ficam em armazenamento privado.
+O frete fixo é validado e aplicado novamente no servidor antes de criar o pagamento, independentemente do valor mostrado no navegador. Não há armazenamento local de dados do cliente nem do carrinho; o carrinho dura apenas durante a visita. Os pedidos de orçamento limitam tamanho e quantidade das fotos e ficam em armazenamento privado.
 
 ### Publicação na Vercel
 

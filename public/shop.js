@@ -4,7 +4,7 @@
   const date = value => value ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   const cart = new Map();
-  let catalog = { products: [], ratings: {}, deliverySlots: [], deliveryEnabled: false };
+  let catalog = { products: [], ratings: {}, deliverySlots: [], deliveryEnabled: false, deliveryFee: 6 };
   let session = { signedIn: false };
   let mountId = 0;
   let accountTab = 'purchases';
@@ -109,7 +109,7 @@
     const fields = $('#shop-delivery-fields'); if (!fields) return;
     fields.hidden = !delivery;
     fields.querySelectorAll('input, select').forEach(input => { input.required = delivery && !['complement', 'neighborhood', 'reference'].includes(input.name); });
-    error('#shop-delivery-price', delivery ? (catalog.deliveryEnabled ? 'Informe o endereço para calcular a rota e o frete.' : 'Entrega indisponível até o proprietário configurar Google Maps e preço por km.') : 'Retirada na loja · sem frete.');
+    error('#shop-delivery-price', delivery ? `Entrega em Americana/SP · frete fixo ${money.format(catalog.deliveryFee)}. Confira o CEP antes de pagar.` : 'Retirada na loja · sem frete.');
   }
   function checkoutDialog() {
     if (!itemCount()) return;
@@ -123,7 +123,7 @@
     const data = Object.fromEntries(new FormData(form));
     const address = { postalCode: data.postalCode, street: data.street, number: data.number, complement: data.complement, neighborhood: data.neighborhood, city: data.city, state: data.state, reference: data.reference };
     const price = await post('delivery-quote', { address });
-    error('#shop-delivery-price', `Rota de ${price.km.toLocaleString('pt-BR')} km · frete ${money.format(price.fee)} (${money.format(price.rate)}/km). Total ${money.format(total() + price.fee)}.`);
+    error('#shop-delivery-price', `Entrega em ${price.area} · frete fixo ${money.format(price.fee)}. Total ${money.format(total() + price.fee)}.`);
     return address;
   }
   async function submitCheckout(event) {
@@ -182,17 +182,50 @@
       const frontPhoto = await imageData(form.elements.frontPhoto.files[0]);
       const backPhoto = await imageData(form.elements.backPhoto.files[0]);
       const result = await post('quote-request', { name: data.name, phone: data.phone, model: data.model, details: data.details, website: data.website, frontPhoto, backPhoto });
-      form.reset(); error('#shop-quote-message', `Solicitação ${result.id.slice(0, 14)} recebida. Nossa equipe avaliará as fotos e entrará em contato.`);
+      form.reset(); showQuoteStep('contact'); error('#shop-quote-message', `Solicitação ${result.id.slice(0, 14)} recebida. Nossa equipe avaliará as fotos e entrará em contato.`);
       if (session.signedIn) session = await request('session');
     } catch (problem) { error('#shop-quote-message', problem.message); }
     finally { button.disabled = false; }
   }
+  function showQuoteStep(step, { validate = false } = {}) {
+    const steps = ['contact', 'device', 'photos'];
+    const targetIndex = steps.indexOf(step);
+    if (targetIndex < 0) return false;
+    const panels = steps.map(name => $(`#shop-quote-${name}`));
+    if (panels.some(panel => !panel)) return false;
+    if (validate) {
+      for (let index = 0; index < targetIndex; index++) {
+        for (const field of panels[index].querySelectorAll('input:not([type="hidden"]), textarea')) {
+          if (!field.checkValidity()) {
+            if (panels[index].hidden) showQuoteStep(steps[index]);
+            field.reportValidity();
+            return false;
+          }
+        }
+      }
+    }
+    panels.forEach((panel, index) => { panel.hidden = index !== targetIndex; });
+    document.querySelectorAll('[data-shop-quote-tab]').forEach(button => {
+      const active = button.dataset.shopQuoteTab === step;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    panels[targetIndex].querySelector('input, textarea')?.focus();
+    return true;
+  }
+  function quoteMarkup() {
+    return `<dialog id="shop-quote-dialog" class="shop-dialog shop-quote-dialog" aria-labelledby="shop-quote-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">ASSISTÊNCIA TÉCNICA</p><h2 id="shop-quote-title">Solicitar orçamento</h2></div><button type="button" data-shop-close aria-label="Fechar orçamento">×</button></header><p>Conte o que aconteceu e envie fotos do aparelho.</p>
+      <div class="shop-quote-tabs" role="tablist" aria-label="Etapas do orçamento"><button id="shop-quote-tab-contact" type="button" role="tab" aria-controls="shop-quote-contact" aria-selected="true" data-shop-quote-tab="contact">1. Contato</button><button id="shop-quote-tab-device" type="button" role="tab" aria-controls="shop-quote-device" aria-selected="false" tabindex="-1" data-shop-quote-tab="device">2. Aparelho</button><button id="shop-quote-tab-photos" type="button" role="tab" aria-controls="shop-quote-photos" aria-selected="false" tabindex="-1" data-shop-quote-tab="photos">3. Fotos</button></div>
+      <form id="shop-quote-form" class="shop-quote-form"><div id="shop-quote-contact" class="shop-quote-panel" role="tabpanel" aria-labelledby="shop-quote-tab-contact"><label>Seu nome<input id="shop-quote-name" name="name" autocomplete="name" minlength="3" maxlength="100" required></label><label>WhatsApp / telefone<input name="phone" type="tel" autocomplete="tel" required></label><button id="shop-quote-next-contact" class="shop-primary" type="button">Continuar →</button></div>
+      <div id="shop-quote-device" class="shop-quote-panel" role="tabpanel" aria-labelledby="shop-quote-tab-device" hidden><label>Modelo do aparelho<input name="model" placeholder="Ex.: iPhone 11" minlength="3" maxlength="120" required></label><label>Histórico e detalhes importantes<textarea name="details" minlength="10" maxlength="2000" rows="3" placeholder="Conte o problema e se o aparelho já foi reparado" required></textarea></label><div class="shop-quote-actions"><button id="shop-quote-back-device" class="shop-secondary" type="button">← Voltar</button><button id="shop-quote-next-device" class="shop-primary" type="button">Continuar →</button></div></div>
+      <div id="shop-quote-photos" class="shop-quote-panel" role="tabpanel" aria-labelledby="shop-quote-tab-photos" hidden><p>Envie uma foto da frente e outra de trás do aparelho.</p><div class="shop-photo-inputs"><label class="shop-upload">Foto da frente<span class="shop-upload-control"><span class="shop-upload-icon" aria-hidden="true">＋</span><span class="shop-upload-copy"><strong>Escolher foto</strong><small data-shop-file-name="frontPhoto">JPG, PNG ou WebP</small></span><input name="frontPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto da frente" required></span></label><label class="shop-upload">Foto de trás<span class="shop-upload-control"><span class="shop-upload-icon" aria-hidden="true">＋</span><span class="shop-upload-copy"><strong>Escolher foto</strong><small data-shop-file-name="backPhoto">JPG, PNG ou WebP</small></span><input name="backPhoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de trás" required></span></label></div><div class="shop-quote-actions"><button id="shop-quote-back-photos" class="shop-secondary" type="button">← Voltar</button><button class="shop-primary" type="submit">Enviar solicitação ↗</button></div></div><label class="shop-honeypot" aria-hidden="true" tabindex="-1">Website<input name="website" tabindex="-1" autocomplete="off"></label><p id="shop-quote-message" class="shop-form-status" role="status" hidden></p></form><p class="shop-quote-dialog-privacy">Fotos privadas · orçamento sem compromisso</p></div></dialog>`;
+  }
   function markup() {
     return `${location.pathname === '/loja' ? `<section class="shop-section" id="vitrine-online" aria-labelledby="shop-title"><div class="shop-intro"><div><p class="shop-eyebrow">LOJA VIRTUAL CELLF</p><h1 id="shop-title">O que você precisa,<br><span>mais perto.</span></h1><p>Produtos selecionados pela nossa equipe. Escolha, pague com segurança e receba em casa ou retire na loja.</p></div><button type="button" class="shop-cart-trigger" id="shop-cart-button" aria-controls="shop-cart-dialog">Meu carrinho <span id="shop-cart-count">0</span> ↗</button></div><p id="shop-message" class="shop-message" role="status" hidden></p><div class="shop-product-grid" id="shop-products" aria-live="polite"><p>Carregando produtos…</p></div></section>` : '<p id="shop-message" class="shop-message" role="status" hidden></p>'}
-    <dialog id="shop-quote-dialog" class="shop-dialog shop-quote-dialog" aria-labelledby="shop-quote-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">ASSISTÊNCIA TÉCNICA</p><h2 id="shop-quote-title">Solicitar orçamento</h2></div><button type="button" data-shop-close aria-label="Fechar orçamento">×</button></header><p>Envie fotos da frente e de trás do aparelho e conte o que aconteceu. Atendemos você antes ou depois do login.</p><form id="shop-quote-form" class="shop-quote-form"><label>Seu nome<input id="shop-quote-name" name="name" autocomplete="name" minlength="3" maxlength="100" required></label><label>WhatsApp / telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required></label><label>Modelo do aparelho<input name="model" placeholder="Ex.: iPhone 11" minlength="3" maxlength="120" required></label><label>Histórico e detalhes importantes<textarea name="details" minlength="10" maxlength="2000" rows="4" placeholder="Conte o problema, quando começou e se o aparelho já foi reparado" required></textarea></label><div class="shop-photo-inputs"><label>Foto da frente<input name="frontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required></label><label>Foto de trás<input name="backPhoto" type="file" accept="image/jpeg,image/png,image/webp" required></label></div><label class="shop-honeypot" aria-hidden="true" tabindex="-1">Website<input name="website" tabindex="-1" autocomplete="off"></label><button class="shop-primary" type="submit">Enviar solicitação ↗</button><p id="shop-quote-message" class="shop-form-status" role="status" hidden></p></form><p class="shop-quote-dialog-privacy">Fotos privadas · orçamento sem compromisso</p></div></dialog>
+    ${quoteMarkup()}
     <dialog id="shop-cart-dialog" class="shop-dialog" aria-labelledby="shop-cart-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">SUA SELEÇÃO</p><h2 id="shop-cart-title">Meu carrinho</h2></div><button type="button" data-shop-close aria-label="Fechar carrinho">×</button></header><div id="shop-cart-items"></div><div class="shop-cart-summary"><span>Subtotal</span><strong id="shop-cart-total">R$ 0,00</strong></div><button class="shop-primary" id="shop-start-checkout" type="button">Continuar para a compra →</button></div></dialog>
-    <dialog id="shop-auth-dialog" class="shop-dialog" aria-labelledby="shop-auth-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">ACESSO DO CLIENTE</p><h2 id="shop-auth-title">Sua conta CELLF</h2></div><button type="button" data-shop-close aria-label="Fechar acesso">×</button></header><p>Cadastre seu CPF e um PIN de 4 dígitos. Para proteger o histórico antigo, a vinculação depende da aprovação do proprietário.</p><div class="shop-auth-tabs"><button type="button" data-shop-auth-tab="register" aria-selected="true">Criar conta</button><button type="button" data-shop-auth-tab="login" aria-selected="false">Já tenho conta</button></div><form id="shop-register-form" data-mode="register" class="shop-auth-form"><label>Nome completo<input name="name" autocomplete="name" minlength="3" required></label><label>Telefone / WhatsApp<input name="phone" autocomplete="tel" inputmode="tel" required></label><label>CPF<input id="shop-auth-cpf" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" required></label><label>Crie um PIN de 4 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button class="shop-primary" type="submit">Criar conta segura</button></form><form id="shop-login-form" data-mode="login" class="shop-auth-form" hidden><label>CPF<input name="cpf" inputmode="numeric" autocomplete="username" required></label><label>PIN de 4 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><button class="shop-primary" type="submit">Entrar na minha conta</button></form><p id="shop-auth-message" class="shop-form-status" role="status" hidden></p></div></dialog>
-    <dialog id="shop-checkout-dialog" class="shop-dialog" aria-labelledby="shop-checkout-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">FINALIZAR COMPRA</p><h2 id="shop-checkout-title">Entrega ou retirada?</h2></div><button type="button" data-shop-close aria-label="Fechar compra">×</button></header><p id="shop-checkout-items"></p><form id="shop-checkout-form" class="shop-auth-form"><label>Como você prefere receber?<select id="shop-fulfillment" name="fulfillment"><option value="pickup">Retirada na loja · grátis</option><option value="delivery">Entrega no endereço do pedido</option></select></label><div id="shop-delivery-fields" class="shop-delivery-fields" hidden><div class="shop-field-pair"><label>CEP<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="9"></label><label>UF<input name="state" autocomplete="address-level1" maxlength="2" placeholder="SP"></label></div><label>Rua / avenida<input name="street" autocomplete="address-line1"></label><div class="shop-field-pair"><label>Número<input name="number" autocomplete="address-line2"></label><label>Bairro<input name="neighborhood"></label></div><div class="shop-field-pair"><label>Complemento<input name="complement"></label><label>Cidade<input name="city" autocomplete="address-level2"></label></div><label>Referência<input name="reference"></label><label>Horário disponível<select id="shop-delivery-slot" name="deliverySlotId"></select></label><button class="shop-secondary" id="shop-calculate-freight" type="button">Calcular entrega</button></div><p id="shop-delivery-price" class="shop-delivery-price" role="status"></p><button class="shop-primary" type="submit">Ir para pagamento seguro ↗</button><p id="shop-checkout-message" class="shop-form-status" role="status" hidden></p></form></div></dialog>
+    <dialog id="shop-auth-dialog" class="shop-dialog" aria-labelledby="shop-auth-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">ACESSO DO CLIENTE</p><h2 id="shop-auth-title">Sua conta CELLF</h2></div><button type="button" data-shop-close aria-label="Fechar acesso">×</button></header><div class="shop-auth-tabs"><button type="button" data-shop-auth-tab="register" aria-selected="true">Criar conta</button><button type="button" data-shop-auth-tab="login" aria-selected="false">Já tenho conta</button></div><form id="shop-register-form" data-mode="register" class="shop-auth-form"><label>Nome completo<input name="name" autocomplete="name" minlength="3" required></label><label>Telefone / WhatsApp<input name="phone" autocomplete="tel" inputmode="tel" required></label><label>CPF<input id="shop-auth-cpf" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" required></label><label>Crie um PIN de 4 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button class="shop-primary" type="submit">Criar conta segura</button></form><form id="shop-login-form" data-mode="login" class="shop-auth-form" hidden><label>CPF<input name="cpf" inputmode="numeric" autocomplete="username" required></label><label>PIN de 4 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><button class="shop-primary" type="submit">Entrar na minha conta</button></form><p id="shop-auth-message" class="shop-form-status" role="status" hidden></p></div></dialog>
+    <dialog id="shop-checkout-dialog" class="shop-dialog" aria-labelledby="shop-checkout-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">FINALIZAR COMPRA</p><h2 id="shop-checkout-title">Entrega ou retirada?</h2></div><button type="button" data-shop-close aria-label="Fechar compra">×</button></header><p id="shop-checkout-items"></p><form id="shop-checkout-form" class="shop-auth-form"><label>Como você prefere receber?<select id="shop-fulfillment" name="fulfillment"><option value="pickup">Retirada na loja · grátis</option><option value="delivery">Entrega em Americana/SP · R$ 6,00</option></select></label><div id="shop-delivery-fields" class="shop-delivery-fields" hidden><input name="city" type="hidden" value="Americana"><input name="state" type="hidden" value="SP"><label>CEP de Americana/SP<input name="postalCode" inputmode="numeric" autocomplete="postal-code" maxlength="9"></label><label>Rua / avenida<input name="street" autocomplete="address-line1"></label><div class="shop-field-pair"><label>Número<input name="number" autocomplete="address-line2"></label><label>Bairro<input name="neighborhood"></label></div><label>Complemento<input name="complement"></label><label>Referência<input name="reference"></label><label>Horário disponível<select id="shop-delivery-slot" name="deliverySlotId"></select></label><button class="shop-secondary" id="shop-calculate-freight" type="button">Conferir CEP e frete</button></div><p id="shop-delivery-price" class="shop-delivery-price" role="status"></p><button class="shop-primary" type="submit">Ir para pagamento seguro ↗</button><p id="shop-checkout-message" class="shop-form-status" role="status" hidden></p></form></div></dialog>
     <dialog id="shop-account-dialog" class="shop-dialog shop-account-dialog" aria-labelledby="shop-account-title"><div class="shop-dialog-inner"><header><div><p class="shop-eyebrow">ÁREA DO CLIENTE</p><h2 id="shop-account-title">Minha conta</h2></div><button type="button" data-shop-close aria-label="Fechar minha conta">×</button></header><nav class="shop-account-tabs" aria-label="Minha conta"><button type="button" data-shop-account-tab="purchases" aria-selected="true"><span class="shop-tab-long">Compras e encomendas</span><span class="shop-tab-short">Compras</span></button><button type="button" data-shop-account-tab="orders" aria-selected="false"><span class="shop-tab-long">Ordens e garantias</span><span class="shop-tab-short">Ordens</span></button><button type="button" data-shop-account-tab="report" aria-selected="false">Relatório</button></nav><p id="shop-account-message" class="shop-form-status" role="status" hidden></p><div id="shop-account-body"></div><button id="shop-customer-logout" class="shop-secondary" type="button">Sair da conta do cliente</button></div></dialog>`;
   }
   function bind() {
@@ -201,7 +234,36 @@
       dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
     });
     $('#shop-cart-button')?.addEventListener('click', () => { renderCart(); show($('#shop-cart-dialog')); });
-    document.querySelectorAll('[data-open-shop-quote]').forEach(button => button.addEventListener('click', () => { show($('#shop-quote-dialog')); $('#shop-quote-name')?.focus(); }));
+    document.querySelectorAll('[data-open-shop-quote]').forEach(button => button.addEventListener('click', () => { error('#shop-quote-message', ''); show($('#shop-quote-dialog')); showQuoteStep('contact'); }));
+    document.querySelectorAll('[data-shop-quote-tab]').forEach(button => button.addEventListener('click', () => showQuoteStep(button.dataset.shopQuoteTab, { validate: true })));
+    $('.shop-quote-tabs')?.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const steps = ['contact', 'device', 'photos'];
+      const selected = $('[data-shop-quote-tab][aria-selected="true"]')?.dataset.shopQuoteTab;
+      const index = steps.indexOf(selected);
+      const next = event.key === 'Home' ? 'contact' : event.key === 'End' ? 'photos' : steps[(index + (event.key === 'ArrowRight' ? 1 : steps.length - 1)) % steps.length];
+      showQuoteStep(next, { validate: true });
+    });
+    $('#shop-quote-next-contact')?.addEventListener('click', () => showQuoteStep('device', { validate: true }));
+    $('#shop-quote-back-device')?.addEventListener('click', () => showQuoteStep('contact'));
+    $('#shop-quote-next-device')?.addEventListener('click', () => showQuoteStep('photos', { validate: true }));
+    $('#shop-quote-back-photos')?.addEventListener('click', () => showQuoteStep('device'));
+    $('#shop-quote-form')?.addEventListener('change', event => {
+      if (!event.target.matches('.shop-upload input[type="file"]')) return;
+      const control = event.target.closest('.shop-upload-control');
+      const file = event.target.files?.[0];
+      control.classList.toggle('has-file', Boolean(file));
+      control.querySelector('[data-shop-file-name]').textContent = file?.name || 'JPG, PNG ou WebP';
+      control.querySelector('strong').textContent = file ? 'Trocar foto' : 'Escolher foto';
+    });
+    $('#shop-quote-form')?.addEventListener('reset', () => {
+      document.querySelectorAll('.shop-upload-control').forEach(control => {
+        control.classList.remove('has-file');
+        control.querySelector('[data-shop-file-name]').textContent = 'JPG, PNG ou WebP';
+        control.querySelector('strong').textContent = 'Escolher foto';
+      });
+    });
     $('#shop-account-button')?.addEventListener('click', maybeOpenAccount);
     $('#shop-start-checkout')?.addEventListener('click', () => { $('#shop-cart-dialog')?.close(); checkoutDialog(); });
     $('#shop-products')?.addEventListener('click', event => {
@@ -238,7 +300,7 @@
     const root = $('.cellf-public-page'), footer = $('.cellf-public-footer');
     if (!root || !footer || $('#shop-quote-dialog')) return;
     const current = ++mountId;
-    footer.insertAdjacentHTML('beforebegin', markup());
+    (root.querySelector('.cellf-public-next') || footer).insertAdjacentHTML('beforebegin', markup());
     bind(); renderCart();
     try {
       const [loadedCatalog, loadedSession] = await Promise.all([request('catalog'), request('session')]);

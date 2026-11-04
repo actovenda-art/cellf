@@ -14,11 +14,17 @@ function setup(t) {
   const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
   Object.assign(process.env, values);
   t.after(() => { for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value; });
-  const rows = new Map([['cellf-primary', { id: 'cellf-primary', state: { settings: { address: 'Rua A, 1', city: 'São Paulo', deliveryPricePerKm: 5, deliverySlots: [{ id: 'slot-1', date: '2099-01-01', start: '09:00', end: '12:00', capacity: 2 }] }, products: [{ id: 'product-1', name: 'Cabo USB-C', category: 'Acessórios', description: 'Cabo de 2 metros', price: 39, cost: 9, stock: 3, online: true }, { id: 'private-part', name: 'Bateria interna', price: 70, cost: 20, stock: 5, online: false }], sales: [], orders: [], customers: [], quoteRequests: [], shopRatings: [] }, updated_at: '2026-10-20T00:00:00.000Z' }]]);
+  const rows = new Map([['cellf-primary', { id: 'cellf-primary', state: { settings: { deliverySlots: [{ id: 'slot-1', date: '2099-01-01', start: '09:00', end: '12:00', capacity: 2 }] }, products: [{ id: 'product-1', name: 'Cabo USB-C', category: 'Acessórios', description: 'Cabo de 2 metros', price: 39, cost: 9, stock: 3, online: true }, { id: 'private-part', name: 'Bateria interna', price: 70, cost: 20, stock: 5, online: false }], sales: [], orders: [], customers: [], quoteRequests: [], shopRatings: [] }, updated_at: '2026-10-20T00:00:00.000Z' }]]);
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {
     const url = new URL(String(input));
-    if (url.hostname === 'routes.googleapis.com') return { ok: true, json: async () => ({ routes: [{ distanceMeters: 2500 }] }) };
+    if (url.hostname === 'viacep.com.br') {
+      const postalCode = url.pathname.split('/')[2];
+      if (postalCode === '88888888') throw new Error('ViaCEP indisponível');
+      if (postalCode === '13465520') return { ok: true, json: async () => ({ localidade: 'Americana', uf: 'SP' }) };
+      if (postalCode === '01001000') return { ok: true, json: async () => ({ localidade: 'São Paulo', uf: 'SP' }) };
+      return { ok: true, json: async () => ({ erro: true }) };
+    }
     if (url.pathname.startsWith('/storage/v1/object/')) return { ok: true, json: async () => ({}) };
     const selector = url.searchParams.get('id') || '';
     if ((options.method || 'GET') === 'GET') {
@@ -57,7 +63,9 @@ test('catálogo publica somente produtos autorizados e não revela custos nem CP
   assert.equal(res.payload.products.length, 1);
   assert.equal(res.payload.products[0].name, 'Cabo USB-C');
   assert.doesNotMatch(JSON.stringify(res.payload), /Bateria interna|"cost"|529982/);
-  assert.equal(res.payload.deliveryEnabled, false);
+  assert.equal(res.payload.deliveryEnabled, true);
+  assert.equal(res.payload.deliveryFee, 6);
+  assert.equal(res.payload.deliveryArea, 'Americana/SP');
 });
 
 test('cadastro cria cookie HttpOnly e histórico antigo só aparece após aprovação do proprietário', async t => {
@@ -92,18 +100,27 @@ test('PIN incorreto não autentica e bloqueia após cinco tentativas', async t =
   assert.equal(locked.statusCode, 429);
 });
 
-test('frete usa distância de carro do Google e falha fechado sem chave', async t => {
-  setup(t);
-  const old = process.env.GOOGLE_MAPS_API_KEY;
-  t.after(() => { if (old === undefined) delete process.env.GOOGLE_MAPS_API_KEY; else process.env.GOOGLE_MAPS_API_KEY = old; });
-  const address = { postalCode: '01001000', street: 'Praça da Sé', number: '1', city: 'São Paulo', state: 'SP' };
-  delete process.env.GOOGLE_MAPS_API_KEY;
-  const disabled = await call('delivery-quote', { method: 'POST', body: { address } });
-  assert.equal(disabled.statusCode, 503);
-  process.env.GOOGLE_MAPS_API_KEY = 'test-only-key';
-  const priced = await call('delivery-quote', { method: 'POST', body: { address } });
+test('frete fixo de R$ 6 aceita somente CEP de Americana/SP e falha fechado quando a consulta cai', async t => {
+  const rows = setup(t);
+  const unauthorized = await call('delivery-quote', { method: 'POST', body: { address: { postalCode: '13465520', street: 'Rua Washington Luiz', number: '1', city: 'Americana', state: 'SP' } } });
+  assert.equal(unauthorized.statusCode, 401);
+  const created = await call('register', { method: 'POST', body: { cpf: CPF, pin: '1234', name: 'Cliente Teste', phone: '11999999999' } });
+  const cookie = created.headers['Set-Cookie'].split(';')[0];
+  const address = { postalCode: '13465520', street: 'Rua Washington Luiz', number: '1', city: 'Americana', state: 'SP' };
+  const priced = await call('delivery-quote', { method: 'POST', cookie, body: { address } });
   assert.equal(priced.statusCode, 200);
-  assert.deepEqual(priced.payload, { km: 2.5, fee: 12.5, rate: 5 });
+  assert.deepEqual(priced.payload, { fee: 6, area: 'Americana/SP' });
+  const otherCity = await call('delivery-quote', { method: 'POST', cookie, body: { address: { ...address, city: 'São Paulo' } } });
+  assert.equal(otherCity.statusCode, 422);
+  const otherPostalCode = await call('delivery-quote', { method: 'POST', cookie, body: { address: { ...address, postalCode: '01001000' } } });
+  assert.equal(otherPostalCode.statusCode, 422);
+  const rejectedCheckout = await call('checkout', { method: 'POST', cookie, body: { items: [{ productId: 'product-1', quantity: 1 }], fulfillment: 'delivery', deliverySlotId: 'slot-1', address: { ...address, postalCode: '01001000' } } });
+  assert.equal(rejectedCheckout.statusCode, 422);
+  assert.equal(rows.get('cellf-primary').state.sales.length, 0);
+  const unknownPostalCode = await call('delivery-quote', { method: 'POST', cookie, body: { address: { ...address, postalCode: '99999999' } } });
+  assert.equal(unknownPostalCode.statusCode, 422);
+  const unavailable = await call('delivery-quote', { method: 'POST', cookie, body: { address: { ...address, postalCode: '88888888' } } });
+  assert.equal(unavailable.statusCode, 503);
 });
 
 test('não aceita avaliações de itens não comprados', async t => {
@@ -116,25 +133,23 @@ test('não aceita avaliações de itens não comprados', async t => {
 
 test('checkout recalcula preço, confirma Stripe, baixa estoque, agenda entrega e agrega avaliação sem publicar comentário', async t => {
   const rows = setup(t);
-  const oldKey = process.env.GOOGLE_MAPS_API_KEY;
-  process.env.GOOGLE_MAPS_API_KEY = 'test-key';
-  t.after(() => { if (oldKey === undefined) delete process.env.GOOGLE_MAPS_API_KEY; else process.env.GOOGLE_MAPS_API_KEY = oldKey; });
   const created = await call('register', { method: 'POST', body: { cpf: CPF, pin: '1234', name: 'Cliente Teste', phone: '11999999999' } });
   const cookie = created.headers['Set-Cookie'].split(';')[0];
   const stripeCalls = [];
   const handler = createShopHandler({ createClient: () => ({ checkout: { sessions: { create: async payload => { stripeCalls.push(payload); return { id: 'cs_test_online', url: 'https://checkout.stripe.com/c/pay/cs_test_online' }; } } } }) });
   const res = response();
-  await handler(request('checkout', { method: 'POST', cookie, body: { items: [{ productId: 'product-1', quantity: 1, unitPrice: 0.01 }], fulfillment: 'delivery', deliverySlotId: 'slot-1', address: { postalCode: '01001000', street: 'Praça da Sé', number: '1', city: 'São Paulo', state: 'SP' } } }), res);
+  await handler(request('checkout', { method: 'POST', cookie, body: { items: [{ productId: 'product-1', quantity: 1, unitPrice: 0.01 }], fulfillment: 'delivery', deliverySlotId: 'slot-1', address: { postalCode: '13465520', street: 'Rua Washington Luiz', number: '1', city: 'Americana', state: 'SP' } } }), res);
   assert.equal(res.statusCode, 201);
-  assert.equal(stripeCalls[0].line_items[0].price_data.unit_amount, 5150);
+  assert.equal(stripeCalls[0].line_items[0].price_data.unit_amount, 4500);
   assert.match(stripeCalls[0].success_url, /^https:\/\/cellf\.com\.br\/loja\?shop=success/);
   assert.match(stripeCalls[0].cancel_url, /^https:\/\/cellf\.com\.br\/loja\?shop=cancel/);
   const sale = rows.get('cellf-primary').state.sales[0];
-  assert.equal(sale.total, 51.5);
+  assert.equal(sale.total, 45);
+  assert.equal(sale.deliveryFee, 6);
   assert.equal(sale.customerDocument, CPF);
   assert.equal(sale.stripeSessionId, 'cs_test_online');
   assert.equal(sale.status, 'pending_payment');
-  await updateStripeSale({ id: 'cs_test_online', metadata: { cellf_sale_id: sale.id }, payment_status: 'paid', amount_total: 5150, currency: 'brl' });
+  await updateStripeSale({ id: 'cs_test_online', metadata: { cellf_sale_id: sale.id }, payment_status: 'paid', amount_total: 4500, currency: 'brl' });
   assert.equal(rows.get('cellf-primary').state.products[0].stock, 2);
   assert.equal(rows.get('cellf-primary').state.deliveries[0].scheduledDate, '2099-01-01');
   const rating = await call('rate', { method: 'POST', cookie, body: { sourceType: 'sale', sourceId: sale.id, productId: 'product-1', stars: 5, comment: 'Está durando bastante!' } });
