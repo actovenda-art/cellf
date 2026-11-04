@@ -57,7 +57,7 @@ Os testes verificam também a autenticação, a persistência remota, as políti
 
 ## Configurar o Supabase
 
-O catálogo não possui tabela independente: fica no array `services` do registro `cellf_app_state`. Na primeira leitura autenticada após esta versão, o servidor limpa somente esse array, preserva os nomes dos serviços nas ordens antigas, extrai os modelos das ordens e marca a migração `models-v1`. A limpeza não se repete. Fotos novas ficam no escopo privado `services/` do bucket; o vídeo é informado por link HTTPS.
+O catálogo não possui tabela independente: fica no array `services` do registro `cellf_app_state`. Na primeira leitura do estado ou da marca após esta versão, o servidor limpa somente esse array, preserva os nomes dos serviços nas ordens antigas, extrai os modelos das ordens e marca a migração `models-v1`. A limpeza não se repete. Fotos novas ficam no escopo privado `services/` do bucket; o vídeo é informado por link HTTPS.
 
 1. No SQL Editor do projeto Supabase, execute o arquivo `supabase/schema.sql`. Ele cria a estrutura de dados com Row Level Security (RLS), restringe o acesso à função de serviço e prepara o bucket privado de documentos.
 2. Copie `.env.example` para `.env` e configure as variáveis:

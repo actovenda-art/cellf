@@ -40,7 +40,7 @@ test('a rota da logo assina apenas o arquivo publicado do escopo branding', asyn
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options });
-    return { ok: true, json: async () => url.includes('/rest/') ? [{ state: { settings: brand } }] : { signedURL: '/object/sign/cellf-documents/branding/logo-123?token=test' } };
+    return { ok: true, json: async () => url.includes('/rest/') ? [{ state: { settings: brand, serviceCatalogVersion: 'models-v1' } }] : { signedURL: '/object/sign/cellf-documents/branding/logo-123?token=test' } };
   });
   const res = response();
   await brandingHandler({ method: 'GET', url: '/api/branding?asset=logo&id=company-secret' }, res);
@@ -55,7 +55,7 @@ test('a rota da marca rejeita alterações públicas e redirecionamentos externo
   const denied = response();
   await brandingHandler({ method: 'POST', url: '/api/branding' }, denied);
   assert.equal(denied.statusCode, 405);
-  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: async () => url.includes('/rest/') ? [{ state: { settings: brand } }] : { signedURL: 'https://other.example/steal' } }));
+  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: async () => url.includes('/rest/') ? [{ state: { settings: brand, serviceCatalogVersion: 'models-v1' } }] : { signedURL: 'https://other.example/steal' } }));
   const res = response();
   await brandingHandler({ method: 'GET', url: '/api/branding?asset=logo' }, res);
   assert.equal(res.statusCode, 502);

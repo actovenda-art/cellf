@@ -1,5 +1,6 @@
 import { ApiError, getSupabaseConfig, queryValue, sendApiError, sendJson, supabaseRequest } from './supabase.mjs';
-import { readRecord } from './access.mjs';
+import { readRecord, writeRecord } from './access.mjs';
+import { resetLegacyServiceCatalog } from './service-catalog.mjs';
 
 // Only the published identity is public; company documents and contacts stay private.
 export function publicBranding(settings = {}) {
@@ -21,7 +22,18 @@ export function publicBranding(settings = {}) {
 export default async function handler(request, response) {
   try {
     if (request.method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Método não permitido.');
-    const record = await readRecord();
+    let record = await readRecord();
+    if (record?.state && resetLegacyServiceCatalog(record.state) !== record.state) {
+      const migrated = resetLegacyServiceCatalog(record.state);
+      try {
+        const updatedAt = await writeRecord(getSupabaseConfig().stateId, migrated, record);
+        record = { state: migrated, updated_at: updatedAt };
+      } catch (error) {
+        if (error?.code !== 'STATE_CONFLICT') throw error;
+        record = await readRecord();
+        if (resetLegacyServiceCatalog(record?.state) !== record?.state) throw error;
+      }
+    }
     const brand = publicBranding(record?.state?.settings);
     if (queryValue(request, 'asset') !== 'logo') return sendJson(response, 200, brand);
     let location = '/cellf-logo-brand.svg';
