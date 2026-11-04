@@ -34,7 +34,7 @@ function validatedId(value) {
 
 function validatedScope(value) {
   const scope = typeof value === 'string' && value.trim() ? value.trim() : 'company';
-  if (!['company', 'orders', 'devices', 'branding'].includes(scope)) {
+  if (!['company', 'orders', 'devices', 'branding', 'services'].includes(scope)) {
     throw new ApiError(400, 'INVALID_DOCUMENT_SCOPE', 'A categoria do arquivo é inválida.');
   }
   return scope;

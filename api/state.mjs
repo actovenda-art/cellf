@@ -8,6 +8,7 @@ import {
   supabaseRequest
 } from './supabase.mjs';
 import { accessFor, readRecord, writeRecord, stateForAccess, mergeEmployeeState } from './access.mjs';
+import { resetLegacyServiceCatalog } from './service-catalog.mjs';
 
 export default async function handler(request, response) {
   const method = String(request.method || 'GET').toUpperCase();
@@ -24,10 +25,18 @@ export default async function handler(request, response) {
     const config = getSupabaseConfig();
 
     if (method === 'GET') {
-      const path = '/rest/v1/cellf_app_state?select=state,updated_at&id=eq.'
-        + encodeURIComponent(config.stateId) + '&limit=1';
-      const rows = await supabaseRequest(path);
-      const record = Array.isArray(rows) ? rows[0] : null;
+      let record = await readRecord();
+      if (record?.state && resetLegacyServiceCatalog(record.state) !== record.state) {
+        const state = resetLegacyServiceCatalog(record.state);
+        try {
+          const updatedAt = await writeRecord(config.stateId, state, record);
+          record = { state, updated_at: updatedAt };
+        } catch (error) {
+          if (error?.code !== 'STATE_CONFLICT') throw error;
+          record = await readRecord();
+          if (resetLegacyServiceCatalog(record?.state) !== record?.state) throw error;
+        }
+      }
       return sendJson(response, 200, {
         state: stateForAccess(record?.state || null, access),
         access,
@@ -40,10 +49,19 @@ export default async function handler(request, response) {
     if (!body.state || typeof body.state !== 'object' || Array.isArray(body.state)) {
       throw new ApiError(400, 'INVALID_STATE', 'Envie os dados da aplicação como um objeto válido.');
     }
+    if (body.state.serviceCatalogVersion !== 'models-v1') {
+      throw new ApiError(409, 'CATALOG_REFRESH_REQUIRED', 'Recarregue o catálogo de serviços antes de salvar.');
+    }
 
     const updatedAt = new Date().toISOString();
+    const existing = !access.admin || body.updatedAt ? await readRecord() : null;
+    if (existing?.state && resetLegacyServiceCatalog(existing.state) !== existing.state) {
+      const migrated = resetLegacyServiceCatalog(existing.state);
+      await writeRecord(config.stateId, migrated, existing);
+      throw new ApiError(409, 'STATE_CONFLICT', 'O catálogo foi reorganizado. Recarregue os dados antes de salvar.');
+    }
     if (!access.admin || body.updatedAt) {
-      const previous = await readRecord();
+      const previous = existing;
       if (!access.admin && !body.updatedAt) throw new ApiError(409, 'VERSION_REQUIRED', 'Recarregue os dados antes de salvar.');
       if (body.updatedAt && body.updatedAt !== previous?.updated_at) throw new ApiError(409, 'STATE_CONFLICT', 'Outro dispositivo atualizou os dados. Recarregue antes de salvar.');
       const next = access.admin ? body.state : mergeEmployeeState(previous?.state || {}, body.state, access);

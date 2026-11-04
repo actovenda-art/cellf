@@ -353,7 +353,7 @@ test('o endereço e os identificadores do Supabase rejeitam configurações inse
 test('GET do estado consulta o identificador correto e mantém a chave apenas no servidor', async context => {
   configured(context);
   const row = {
-    state: { settings: { companyName: 'Cellf Nuvem' } },
+    state: { settings: { companyName: 'Cellf Nuvem' }, serviceCatalogVersion: 'models-v1' },
     updated_at: '2026-08-24T12:00:00.000Z'
   };
   const calls = fakeFetch(context, async () => upstream([row]));
@@ -389,13 +389,31 @@ test('GET de um projeto ainda vazio retorna estado nulo, sem erro', async contex
   assert.equal(response.payload.access.admin, true);
 });
 
+test('primeiro GET migra somente o catálogo antigo no Supabase', async context => {
+  configured(context);
+  const previous = { state: { settings: { companyName: 'CELLF' }, services: [{ id: 's1', name: 'Tela original' }], orders: [{ id: 'OS-1', device: 'iPhone 11', serviceId: 's1', value: 300 }] }, updated_at: '2026-08-24T12:00:00.000Z' };
+  const calls = fakeFetch(context, async (_url, options = {}) => options.method === 'PATCH'
+    ? upstream([{ ...previous, ...JSON.parse(options.body) }])
+    : upstream([previous]));
+  const response = recorder();
+  await stateHandler(request('GET'), response);
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.payload.state.services, []);
+  assert.deepEqual(response.payload.state.deviceModels, ['iPhone 11']);
+  assert.equal(response.payload.state.orders[0].serviceName, 'Tela original');
+  assert.equal(response.payload.state.settings.companyName, 'CELLF');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.method, 'PATCH');
+  assert.match(calls[1].url, /updated_at=eq\./u);
+});
+
 test('PUT persiste o estado por upsert atômico e retorna o horário atualizado', async context => {
   configured(context, { SUPABASE_STATE_ID: 'cellf-filial' });
   const calls = fakeFetch(context, async (_url, options) => {
     const body = JSON.parse(options.body);
     return upstream([{ ...body, updated_at: '2026-08-24T14:00:00.000Z' }]);
   });
-  const expected = { settings: { companyName: 'Cellf Filial' }, orders: [] };
+  const expected = { settings: { companyName: 'Cellf Filial' }, orders: [], serviceCatalogVersion: 'models-v1' };
   const response = recorder();
 
   await stateHandler(request('PUT', { body: { state: expected } }), response);

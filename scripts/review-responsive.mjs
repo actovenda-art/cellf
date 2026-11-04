@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const engines = require(process.env.CELLF_PLAYWRIGHT_PATH || 'playwright');
 const output = process.env.CELLF_REVIEW_OUTPUT || join(tmpdir(), 'cellf-responsive-review');
 await mkdir(output, { recursive: true });
-const browser = await engines[process.env.CELLF_BROWSER || 'chromium'].launch({ headless: true });
+const browser = await engines[process.env.CELLF_BROWSER || 'chromium'].launch({ headless: true, executablePath: process.env.CELLF_BROWSER_EXECUTABLE || undefined });
 const results = [];
 const errors = [];
 async function measure(page, name) {
@@ -55,13 +55,35 @@ try {
       await page.locator(`.nav-item[data-view="${view}"]`).click();
       await measure(page, `${view}-${width}`);
     }
-    for (const [view, action] of [['orders','new-order'],['customers','new-customer'],['products','new-product'],['services','new-service'],['payables','new-payable'],['agenda','new-appointment']]) {
+    for (const [view, action] of [['orders','new-order'],['customers','new-customer'],['products','new-product'],['payables','new-payable'],['agenda','new-appointment']]) {
       if (await page.locator('#menu-button').isVisible()) await page.locator('#menu-button').click();
       await page.locator(`.nav-item[data-view="${view}"]`).click();
       await page.locator(`#app-content [data-action="${action}"]`).first().click();
       await measure(page, `${action}-${width}`);
       await page.locator('#modal-backdrop [data-action="close-modal"]').first().click();
     }
+    if (await page.locator('#menu-button').isVisible()) await page.locator('#menu-button').click();
+    await page.locator('.nav-item[data-view="services"]').click();
+    await page.locator('#app-content [data-action="new-device-model"]').first().click();
+    await measure(page, `new-device-model-${width}`);
+    await page.locator('#device-model-form [name="model"]').fill('iPhone 11');
+    await page.locator('#device-model-form [type="submit"]').click();
+    await page.locator('#app-content [data-action="new-service"]').click();
+    await measure(page, `new-service-${width}`);
+    await page.locator('#modal-backdrop [data-action="close-modal"]').first().click();
+    await page.locator('#app-content [data-action="back-service-models"]').click();
+    await page.locator('#app-content [data-action="bulk-service"]').click();
+    await measure(page, `bulk-service-${width}`);
+    await page.locator('#bulk-name').fill('Tela OLED premium');
+    await page.locator('#bulk-deadline').fill('2 dias úteis');
+    await page.locator('#bulk-price').fill('350');
+    await page.locator('.service-model-picker input').first().check();
+    await page.locator('#bulk-next').click();
+    await page.locator('#bulk-step-2 [name="cost"]').fill('120');
+    await page.locator('#bulk-preview').click();
+    await measure(page, `bulk-preview-${width}`);
+    await page.locator('#bulk-confirm').click();
+    await page.getByText('1 reparo cadastrado', { exact: true }).first().waitFor();
     for (const [view, action] of [['team','new-employee'],['devices','new-device'],['cash','cash-open']]) {
       if (await page.locator('#menu-button').isVisible()) await page.locator('#menu-button').click();
       await page.locator(`.nav-item[data-view="${view}"]`).click();

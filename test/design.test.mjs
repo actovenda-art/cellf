@@ -483,6 +483,10 @@ test('cartões móveis podem quebrar a linha sem sobrepor status e valor', () =>
 test('todos os cartões operacionais sinalizam os valores monetários para tratamento responsivo', () => {
   for (const view of ['productMobile', 'serviceMobile', 'customerMobile', 'orderMobile', 'payableMobile']) {
     const markup = functionMarkup(view);
+    if (view === 'serviceMobile') {
+      assert.match(markup, /class="money"/u);
+      continue;
+    }
     assert.match(
       markup,
       /class="mobile-card-bottom"[\s\S]*?<strong\b[^>]*class="[^"]*\bmoney\b/u,

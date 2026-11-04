@@ -39,7 +39,7 @@ export async function accessFor(request) {
 export function requireModule(access, module) {
   if (!access.admin && !access.modules.includes(module)) throw new ApiError(403, 'ACCESS_DENIED', 'Seu usuário não tem permissão para esta operação.');
 }
-const collections = { orders: ['orders'], customers: ['customers'], products: ['products','stockMovements'], services: ['services'], sales: ['sales'], payables: ['payables'], agenda: ['appointments'], deliveries: ['deliveries'], cash: ['cashSessions','cashMovements','receipts'], devices: ['devices'] };
+const collections = { orders: ['orders'], customers: ['customers'], products: ['products','stockMovements'], services: ['services','deviceModels'], sales: ['sales'], payables: ['payables'], agenda: ['appointments'], deliveries: ['deliveries'], cash: ['cashSessions','cashMovements','receipts'], devices: ['devices'] };
 const allCollections = [...new Set(Object.values(collections).flat()), 'companyDocuments', 'activity', 'issuedDocuments'];
 const moneyKeys = new Set(['cost','serviceCost','serviceBaseCost','dailyRevenueGoal','purchasePrice']);
 function redact(value) {
@@ -57,6 +57,7 @@ export function stateForAccess(state, access) {
   const visible = Object.fromEntries(allCollections.map(k => [k, readable.has(k) ? state[k] || [] : []]));
   visible.issuedDocuments=(state.issuedDocuments || []).filter(d=>(access.modules.includes('orders') && state.orders?.some(o=>o.id===d.sourceId)) || (access.modules.includes('sales') && state.sales?.some(s=>s.id===d.sourceId)));
   visible.operationalDataVersion = state.operationalDataVersion;
+  visible.serviceCatalogVersion = state.serviceCatalogVersion;
   const settings = state.settings || {};
   visible.settings = Object.fromEntries(['companyName','slogan','branding','legalName','document','phone','email','address','city','postalCode','openingTime','closingTime','warrantyDays','defaultDeadlineDays','orderNotes','googleReviewUrl'].map(k=>[k,settings[k]]));
   visible.settings.managerName = access.name;

@@ -68,14 +68,9 @@ const seed = {
     { id: 'prd-suporte-veicular', sku: 'SUP-VEIC', name: 'Suporte veicular', category: 'Acessórios', cost: 15, price: 40, stock: 0, minimum: 0 },
     { id: 'prd-pendrive-16gb', sku: 'PEN-16GB', name: 'Pendrive 16GB', category: 'Armazenamento', cost: 0, price: 20, stock: 0, minimum: 0 }
   ],
-  services: [
-    { id: 'srv-g84-tela', name: 'Conserto G84 Tela', category: 'Tela', pricing: 'fixed', price: 280, cost: 0, duration: null, active: true },
-    { id: 'srv-g62-tela', name: 'Conserto G62 Tela', category: 'Tela', pricing: 'fixed', price: 330, cost: 128, duration: null, active: true },
-    { id: 'srv-iphone-xr-bateria', name: 'Conserto iPhone XR Bateria', category: 'Bateria', pricing: 'fixed', price: 190, cost: 94, duration: null, active: true },
-    { id: 'srv-a05s-tela', name: 'Conserto A05s Tela', category: 'Tela', pricing: 'fixed', price: 280, cost: 103, duration: null, active: true },
-    { id: 'srv-iphone-limpeza-conector', name: 'Conserto iPhone Limpeza Conector', category: 'Conector', pricing: 'fixed', price: 60, cost: 12, duration: null, active: true },
-    { id: 'srv-g8-gaveta-chip', name: 'Reparo G8+ Gaveta Chip', category: 'Peças', pricing: 'fixed', price: 20, cost: 0, duration: null, active: true }
-  ],
+  services: [],
+  deviceModels: [],
+  serviceCatalogVersion: 'models-v1',
   orders: [
     { id: 'OS-20260912-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Moto G84', imei: '', issue: 'Conserto de tela', serviceId: 'srv-g84-tela', serviceCost: 0, value: 280, payment: 'pix', paymentDetails: 'Pix', status: 'delivered', createdAt: '2026-09-12', dueAt: '2026-09-12', deliveredAt: '2026-09-12T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
     { id: 'OS-20260915-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Moto G62', imei: '', issue: 'Conserto de tela', serviceId: 'srv-g62-tela', serviceCost: 128, value: 330, payment: 'cash', paymentDetails: 'Dinheiro', status: 'delivered', createdAt: '2026-09-15', dueAt: '2026-09-15', deliveredAt: '2026-09-15T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
@@ -204,6 +199,7 @@ function loadState(source = null, { applyOperationalImport = false } = {}) {
       ...stored,
       products: Array.isArray(stored.products) ? stored.products : structuredClone(seed.products),
       services: Array.isArray(stored.services) ? stored.services : structuredClone(seed.services),
+      deviceModels: Array.isArray(stored.deviceModels) ? stored.deviceModels : [],
       orders: (Array.isArray(stored.orders) ? stored.orders : structuredClone(seed.orders)).map(order => ({
         ...order,
         attendanceType: order.attendanceType === 'pickup_return' ? 'pickup_return' : 'in_store_service',
@@ -593,7 +589,7 @@ function recordActivity(kind, description) {
 }
 function statusLabel(status) { return statusMap[status]?.[0] || status; }
 function checklistStatus(value) { return value === true || value === 'ok' ? 'OK' : value === 'attention' ? 'Atenção' : 'Não testado'; }
-function serviceName(id) { return state.services.find(s => s.id === id)?.name || 'Serviço personalizado'; }
+function serviceName(id, order = null) { return state.services.find(s => s.id === id)?.name || order?.serviceName || order?.issue || 'Serviço personalizado'; }
 function orderParts(order = {}) { return Array.isArray(order.parts) ? order.parts : []; }
 function orderPartsCost(parts = []) { return parts.reduce((total, part) => total + Number(part.cost || 0) * Number(part.quantity || 0), 0); }
 function updateOrderPartReservation(order, nextParts, shouldReserve, sourceId = order.id || 'Nova ordem') {
@@ -742,17 +738,26 @@ function productRows(list) {
 }
 function productMobile(list) { return list.map(product => `<article class="mobile-card"><div class="mobile-card-top"><div><strong>${esc(product.name)}</strong><small>${esc(product.sku)} · ${esc(product.category)}</small></div><button class="more-button" data-action="edit-product" data-id="${esc(product.id)}" aria-label="Editar produto">•••</button></div><div class="mobile-card-bottom"><span>${Number(product.stock || 0)} un.</span><strong class="money">${brl.format(product.price)}</strong></div></article>`).join(''); }
 
+const SERVICE_CATEGORIES = ['Tela', 'Conector', 'Bateria', 'Vírus', 'Software', 'Desbloqueio', 'Reparo de placa', 'Tampa traseira', 'Carcaça', 'Periféricos'];
+let selectedServiceModel = '';
+const serviceCategoryOptions = selected => SERVICE_CATEGORIES.map(category => `<option value="${esc(category)}" ${selected === category ? 'selected' : ''}>${esc(category)}</option>`).join('');
+const servicesForModel = model => state.services.filter(service => service.model === model);
+
 function renderServices() {
-  const active = state.services.filter(service => service.active);
-  const fixed = active.filter(service => service.pricing === 'fixed');
-  const timed = active.filter(service => Number(service.duration) > 0);
-  content.innerHTML = `${pageHeading('CATÁLOGO', 'Serviços e reparos', `${active.length} serviços disponíveis para novas ordens`, '<button class="primary-button" data-action="new-service">＋ Novo serviço</button>')}
-  <div class="summary-strip insight-grid">${statCard('SERVIÇOS ATIVOS', active.length, '⌁', `${state.services.length - active.length} inativos`)}${statCard('PREÇO MÉDIO', fixed.length ? brl.format(sum(fixed, 'price') / fixed.length) : '—', '↗', `${fixed.length} com preço fixo`)}${statCard('DURAÇÃO MÉDIA', timed.length ? `${Math.round(sum(timed, 'duration') / timed.length)} min` : '—', '◷', timed.length ? 'Tempo estimado de atendimento' : 'Não informada na planilha')}${statCard('CATEGORIAS', new Set(active.map(service => service.category)).size, '◇', 'Especialidades disponíveis')}</div>
-  ${tableShell('services', '<option value="">Todos os serviços</option><option value="fixed">Preço fixo</option><option value="quote">A consultar</option><option value="inactive">Inativos</option>', serviceRows(state.services), serviceMobile(state.services), state.services.length)}`;
-  bindTableFilter('services');
+  const models = (state.deviceModels || []).slice().sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (selectedServiceModel && !models.includes(selectedServiceModel)) selectedServiceModel = '';
+  if (!selectedServiceModel) {
+    content.innerHTML = `${pageHeading('CATÁLOGO', 'Serviços por modelo', 'Selecione um aparelho para consultar e cadastrar os reparos.', '<button class="ghost-button" data-action="bulk-service">Cadastro em massa</button><button class="primary-button" data-action="new-device-model">＋ Novo modelo</button>')}
+      <div class="service-model-summary"><span>${models.length} ${models.length === 1 ? 'modelo' : 'modelos'}</span><span>${state.services.length} ${state.services.length === 1 ? 'serviço cadastrado' : 'serviços cadastrados'}</span></div>
+      ${models.length ? `<div class="service-model-grid">${models.map(model => `<button class="service-model-card" data-action="open-service-model" data-model="${esc(model)}"><span class="service-model-glyph" aria-hidden="true">▣</span><span><strong>${esc(model)}</strong><small>${servicesForModel(model).length} ${servicesForModel(model).length === 1 ? 'reparo cadastrado' : 'reparos cadastrados'}</small></span><span aria-hidden="true">↗</span></button>`).join('')}</div>` : `<div class="empty-state"><span class="empty-state-icon">▣</span><h2>Nenhum modelo cadastrado</h2><p>Cadastre o primeiro aparelho para montar sua ficha de reparos.</p><button class="primary-button" data-action="new-device-model">Cadastrar modelo</button></div>`}`;
+    return;
+  }
+  const list = servicesForModel(selectedServiceModel);
+  content.innerHTML = `${pageHeading('CATÁLOGO · MODELO', selectedServiceModel, `${list.length} ${list.length === 1 ? 'reparo cadastrado' : 'reparos cadastrados'}`, `<button class="ghost-button" data-action="back-service-models">← Modelos</button><button class="primary-button" data-action="new-service" data-model="${esc(selectedServiceModel)}">＋ Novo serviço</button>`)}
+    <div class="service-category-grid">${SERVICE_CATEGORIES.map(category => { const entries = list.filter(service => service.category === category); return `<section class="service-category-card"><header><h2>${esc(category)}</h2><span>${entries.length}</span></header>${entries.length ? entries.map(service => `<article class="service-entry"><div><strong>${esc(service.name)}</strong><small>${service.deadline ? `Prazo: ${esc(service.deadline)}` : 'Prazo não informado'}${service.notes ? ` · ${esc(service.notes)}` : ''}</small><small>${service.photos?.length || 0} foto(s)${service.videoUrl ? ' · vídeo de instrução' : ''}</small></div><div class="service-entry-actions"><strong>${brl.format(Number(service.price || 0))}</strong><button class="ghost-button" data-action="edit-service" data-id="${esc(service.id)}">Ver ficha / editar</button></div></article>`).join('') : '<p class="service-category-empty">Nenhum reparo cadastrado.</p>'}</section>`; }).join('')}</div>`;
 }
-function serviceRows(list) { return `<thead><tr><th>SERVIÇO</th><th>CATEGORIA</th><th>COBRANÇA</th><th>DURAÇÃO</th><th>STATUS</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>${list.length ? list.map(service => `<tr><td><div class="cell-main"><span class="product-thumb">⌁</span><span><strong>${esc(service.name)}</strong><small>${esc(service.id.toUpperCase())}</small></span></div></td><td>${esc(service.category)}</td><td class="money">${service.pricing === 'fixed' ? brl.format(service.price) : 'A consultar'}</td><td>${Number(service.duration) > 0 ? `${service.duration} min` : 'Não informada'}</td><td><span class="status ${service.active ? 'ready' : 'waiting'}">${service.active ? 'Ativo' : 'Inativo'}</span></td><td><button class="more-button" data-action="edit-service" data-id="${esc(service.id)}" aria-label="Editar ${esc(service.name)}">•••</button></td></tr>`).join('') : '<tr><td colspan="6"><div class="table-empty">Nenhum serviço encontrado.</div></td></tr>'}</tbody>`; }
-function serviceMobile(list) { return list.map(service => `<article class="mobile-card"><div class="mobile-card-top"><div><strong>${esc(service.name)}</strong><small>${esc(service.category)} · ${Number(service.duration) > 0 ? `${service.duration} min` : 'duração não informada'}</small></div><button class="more-button" data-action="edit-service" data-id="${esc(service.id)}" aria-label="Editar serviço">•••</button></div><div class="mobile-card-bottom"><span class="status ${service.active ? 'ready' : 'waiting'}">${service.active ? 'Ativo' : 'Inativo'}</span><strong class="money">${service.pricing === 'fixed' ? brl.format(service.price) : 'A consultar'}</strong></div></article>`).join(''); }
+function serviceRows(list) { return `<thead><tr><th>SERVIÇO</th><th>MODELO</th><th>CATEGORIA</th><th>VALOR</th><th>PRAZO</th></tr></thead><tbody>${list.map(service => `<tr><td>${esc(service.name)}</td><td>${esc(service.model || '')}</td><td>${esc(service.category)}</td><td>${brl.format(Number(service.price || 0))}</td><td>${esc(service.deadline || '')}</td></tr>`).join('')}</tbody>`; }
+function serviceMobile(list) { return list.map(service => `<article class="mobile-card"><strong>${esc(service.name)}</strong><small>${esc(service.model || '')} · ${esc(service.category)}</small><strong class="money">${brl.format(Number(service.price || 0))}</strong></article>`).join(''); }
 
 function renderCustomers() {
   const active = state.customers.filter(customer => customer.active !== false);
@@ -797,7 +802,7 @@ function renderOrders() {
 function orderRows(list) {
   return `<thead><tr><th>ORDEM / CLIENTE</th><th>APARELHO</th><th>SERVIÇO</th><th>PREVISÃO</th><th>VALOR</th><th>STATUS</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>${list.length ? list.map(order => {
     const overdue = order.dueAt < isoToday() && !['delivered', 'cancelled'].includes(order.status);
-    return `<tr><td><div class="cell-main"><span class="product-thumb">${esc(order.id.slice(-2))}</span><span><strong>${esc(order.customer)}</strong><small>${esc(order.id)} · ${esc(ATTENDANCE_LABELS[order.attendanceType] || ATTENDANCE_LABELS.in_store_service)}</small></span></div></td><td><strong>${esc(order.device)}</strong><br><small>${esc(order.issue)}</small></td><td>${esc(serviceName(order.serviceId))}<br><span class="quote-pill quote-${esc(order.quoteStatus || 'pending')}">${esc(QUOTE_STATUS_LABELS[order.quoteStatus] || QUOTE_STATUS_LABELS.pending)}</span></td><td><span class="${overdue ? 'text-danger' : ''}">${formatDate(order.dueAt)}</span>${overdue ? '<br><small class="text-danger">Prazo vencido</small>' : ''}</td><td class="money">${order.value == null ? 'A consultar' : brl.format(order.value)}</td><td><select class="inline-status" data-action="order-status" data-id="${esc(order.id)}" aria-label="Status da ordem ${esc(order.id)}">${Object.entries(statusMap).map(([value, [label]]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td><td><button class="more-button" data-action="view-order" data-id="${esc(order.id)}" aria-label="Ver ordem ${esc(order.id)}">•••</button></td></tr>`;
+    return `<tr><td><div class="cell-main"><span class="product-thumb">${esc(order.id.slice(-2))}</span><span><strong>${esc(order.customer)}</strong><small>${esc(order.id)} · ${esc(ATTENDANCE_LABELS[order.attendanceType] || ATTENDANCE_LABELS.in_store_service)}</small></span></div></td><td><strong>${esc(order.device)}</strong><br><small>${esc(order.issue)}</small></td><td>${esc(serviceName(order.serviceId, order))}<br><span class="quote-pill quote-${esc(order.quoteStatus || 'pending')}">${esc(QUOTE_STATUS_LABELS[order.quoteStatus] || QUOTE_STATUS_LABELS.pending)}</span></td><td><span class="${overdue ? 'text-danger' : ''}">${formatDate(order.dueAt)}</span>${overdue ? '<br><small class="text-danger">Prazo vencido</small>' : ''}</td><td class="money">${order.value == null ? 'A consultar' : brl.format(order.value)}</td><td><select class="inline-status" data-action="order-status" data-id="${esc(order.id)}" aria-label="Status da ordem ${esc(order.id)}">${Object.entries(statusMap).map(([value, [label]]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td><td><button class="more-button" data-action="view-order" data-id="${esc(order.id)}" aria-label="Ver ordem ${esc(order.id)}">•••</button></td></tr>`;
   }).join('') : '<tr><td colspan="7"><div class="table-empty">Nenhuma ordem encontrada.</div></td></tr>'}</tbody>`;
 }
 function orderMobile(list) { return list.map(order => `<article class="mobile-card"><div class="mobile-card-top"><div><strong>${esc(order.customer)}</strong><small>${esc(order.id)} · ${esc(order.device)}</small></div><button class="more-button" data-action="view-order" data-id="${esc(order.id)}" aria-label="Ver ordem">•••</button></div><div class="mobile-card-bottom"><span class="status order-status ${statusMap[order.status]?.[1] || 'waiting'}" title="${esc(statusLabel(order.status))}">${esc(statusLabel(order.status))}</span><span class="quote-pill quote-${esc(order.quoteStatus || 'pending')}">${esc(QUOTE_STATUS_LABELS[order.quoteStatus] || QUOTE_STATUS_LABELS.pending)}</span><strong class="money order-value">${order.value == null ? 'A consultar' : brl.format(order.value)}</strong></div></article>`).join(''); }
@@ -1148,7 +1153,7 @@ function printOrderDocument(order, type, paper = 'a4') {
   const commercialType = ['orcamento', 'ordem', 'etiqueta'].includes(type);
   const customer = commercialType ? transactionCustomer(order) : requireDocumentCustomer(order);
   if (!customer) return;
-  const service = serviceName(order.serviceId);
+  const service = serviceName(order.serviceId, order);
   const days = Number(order.warrantyDays ?? state.settings.warrantyDays ?? 0);
   const warrantyStart = order.deliveredAt || new Date().toISOString();
   const checked = DEVICE_CHECKLIST.map(([key, label]) => `${label}: ${checklistStatus(order.checklist?.[key])}`);
@@ -1343,7 +1348,15 @@ function renderReports() {
     const matchingServices = data.delivered.filter(order => order.payment === key);
     return { label, amount: sum(matchingSales, 'total') + sum(matchingServices, 'value'), count: matchingSales.length + matchingServices.length };
   }).filter(item => item.count);
-  const services = state.services.map(service => ({ name: service.name, count: data.orders.filter(order => order.serviceId === service.id).length, value: sum(data.orders.filter(order => order.serviceId === service.id && order.status !== 'cancelled'), 'value') })).filter(service => service.count).sort((a, b) => b.value - a.value).slice(0, 5);
+  const serviceTotals = new Map();
+  for (const order of data.orders) {
+    const name = serviceName(order.serviceId, order);
+    const item = serviceTotals.get(name) || { name, count: 0, value: 0 };
+    item.count += 1;
+    if (order.status !== 'cancelled') item.value += Number(order.value || 0);
+    serviceTotals.set(name, item);
+  }
+  const services = [...serviceTotals.values()].sort((a, b) => b.value - a.value).slice(0, 5);
   const categories = [...new Set(state.products.map(product => product.category))].map(category => {
     const matching = data.sales.flatMap(sale => sale.items).filter(item => state.products.find(product => product.id === item.productId)?.category === category);
     return { label: category, amount: matching.reduce((total, item) => total + item.quantity * item.unitPrice, 0), count: matching.reduce((total, item) => total + item.quantity, 0) };
@@ -1926,29 +1939,128 @@ function productModal(product = {}) {
     saveState(); closeModal(); navigate('products'); toast(product.id?'Produto atualizado.':'Produto cadastrado.','success');
   });
 }
-function serviceModal(service = {}) {
-  openModal(service.id?'Editar serviço':'Novo serviço','CATÁLOGO',`<form id="service-form" class="form-grid">
-    <div class="field full"><label>NOME DO SERVIÇO *</label><input name="name" required value="${esc(service.name)}" placeholder="Ex.: Troca de tela — iPhone 14"></div>
-    <div class="field"><label>CATEGORIA *</label><input name="category" required value="${esc(service.category)}" placeholder="Tela, bateria, placa..."></div>
-    <div class="field"><label>FORMA DE PREÇO *</label><select name="pricing" id="pricing-select"><option value="fixed" ${service.pricing!=='quote'?'selected':''}>Preço fixo</option><option value="quote" ${service.pricing==='quote'?'selected':''}>Valor a consultar</option></select></div>
-    <div class="field" id="price-field"><label>PREÇO FIXO (R$)</label><input name="price" type="number" min="0" step="0.01" value="${service.price??''}"></div>
-    <div class="field"><label>CUSTO ESTIMADO (R$)</label><input name="cost" type="number" min="0" step="0.01" value="${service.cost??''}" placeholder="Peças e insumos"><small class="field-help">Usado no cálculo de lucro e margem do serviço.</small></div>
-    <div class="field"><label>DURAÇÃO ESTIMADA (MIN) *</label><input name="duration" type="number" min="1" required value="${service.duration??''}" placeholder="Informe a duração"></div>
-    <div class="field"><label>GARANTIA PADRÃO (DIAS)</label><input name="warrantyDays" type="number" min="0" max="3650" value="${Number(service.warrantyDays ?? state.settings.warrantyDays ?? 0)}"></div>
-    <div class="field full"><label>DESCRIÇÃO TÉCNICA PADRÃO</label><textarea name="description" placeholder="Ex.: Substituição da tela, testes funcionais e limpeza técnica.">${esc(service.description || '')}</textarea><small class="field-help">Preenche automaticamente a ordem e o orçamento ao selecionar este serviço.</small></div>
-    <div class="field full"><label><input name="active" type="checkbox" style="width:auto;height:auto" ${service.active!==false?'checked':''}> Serviço ativo para novas ordens</label></div>
-    ${formActions(service.id?'Salvar alterações':'Cadastrar serviço')}</form>`);
-  const toggle=()=>{
-    const quoted=document.querySelector('#pricing-select').value==='quote';
-    document.querySelector('#price-field').style.opacity=quoted?'.45':'1';
-    document.querySelector('#price-field input').disabled=quoted;
-  }; toggle(); document.querySelector('#pricing-select').addEventListener('change',toggle);
-  document.querySelector('#service-form').addEventListener('submit',e=>{
-    e.preventDefault(); const fd=new FormData(e.target), data=Object.fromEntries(fd); const pricing=data.pricing;
-    const record={id:service.id||uid('s'),name:data.name.trim(),category:data.category.trim(),pricing,price:pricing==='fixed'?Number(data.price||0):null,cost:data.cost===''?null:Number(data.cost),duration:Number(data.duration),warrantyDays:Number(data.warrantyDays||0),description:String(data.description||'').trim(),active:fd.has('active')};
-    if(service.id) state.services=state.services.map(x=>x.id===service.id?record:x); else state.services.unshift(record);
-    recordActivity('service', `${service.id ? 'Atualizado' : 'Cadastrado'}: ${record.name}`);
-    saveState();closeModal();navigate('services');toast(service.id?'Serviço atualizado.':'Serviço cadastrado.','success');
+function deviceModelModal() {
+  openModal('Novo modelo', 'CATÁLOGO DE SERVIÇOS', `<form id="device-model-form" class="form-grid"><div class="field full"><label>MARCA E MODELO DO APARELHO *</label><input name="model" required maxlength="100" placeholder="Ex.: iPhone 14 Pro, Galaxy A55"></div>${formActions('Cadastrar modelo')}</form>`);
+  document.querySelector('#device-model-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const model = String(new FormData(event.target).get('model') || '').trim();
+    if (!model) return;
+    if (state.deviceModels.some(item => normalize(item) === normalize(model))) return toast('Este modelo já está cadastrado.', 'error');
+    state.deviceModels.push(model);
+    selectedServiceModel = model;
+    saveState(); closeModal(); navigate('services');
+  });
+}
+function validServiceVideoUrl(value) {
+  if (!value) return '';
+  try { const url = new URL(value); return url.protocol === 'https:' ? url.toString() : ''; } catch { return ''; }
+}
+function servicePhotoMarkup(photos = []) {
+  return photos.length ? `<div class="service-photo-list">${photos.map(photo => `<button type="button" class="ghost-button" data-action="view-service-photo" data-id="${esc(photo.storageId)}">↗ ${esc(photo.filename)}</button>`).join('')}</div>` : '<small class="field-help">Nenhuma foto anexada.</small>';
+}
+async function attachServicePhotos(record, files) {
+  const uploaded = [];
+  try {
+    for (const file of files) {
+      const validation = validateCompanyDocument(file);
+      if (!validation.valid || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Envie fotos JPG, PNG ou WebP de até 10 MB.');
+      const storageId = uid('service-photo-');
+      await saveCompanyDocument(storageId, file, 'services');
+      uploaded.push({ storageId, filename: file.name, createdAt: new Date().toISOString() });
+    }
+    record.photos = [...(record.photos || []), ...uploaded];
+  } catch (error) {
+    await Promise.all(uploaded.map(photo => deleteCompanyDocument(photo.storageId, 'services').catch(() => {})));
+    throw error;
+  }
+  return uploaded;
+}
+function serviceModal(service = {}, model = selectedServiceModel) {
+  const chosenModel = service.model || model;
+  if (!chosenModel) return deviceModelModal();
+  openModal(service.id ? 'Ficha do serviço' : 'Novo serviço', chosenModel.toUpperCase(), `<form id="service-form" class="form-grid">
+    <div class="field full"><label>MODELO</label><input value="${esc(chosenModel)}" readonly></div>
+    <div class="field"><label>CATEGORIA *</label><select name="category" required>${serviceCategoryOptions(service.category)}</select></div>
+    <div class="field"><label>NOME DO SERVIÇO *</label><input name="name" required maxlength="120" value="${esc(service.name)}" placeholder="Ex.: Tela OLED premium"></div>
+    <div class="field"><label>VALOR (R$) *</label><input name="price" type="number" min="0" step="0.01" required value="${service.price ?? ''}"></div>
+    <div class="field"><label>CUSTO (R$) *</label><input name="cost" type="number" min="0" step="0.01" required value="${service.cost ?? ''}"></div>
+    <div class="field full"><label>PRAZO *</label><input name="deadline" required maxlength="80" value="${esc(service.deadline || '')}" placeholder="Ex.: 2 dias úteis ou 60 minutos"></div>
+    <div class="field full"><label>OBSERVAÇÕES TÉCNICAS</label><textarea name="notes" maxlength="2000" placeholder="Qualidade da peça, cuidados e instruções para este modelo">${esc(service.notes || service.description || '')}</textarea></div>
+    <div class="field full"><label>VÍDEO DE INSTRUÇÃO (LINK HTTPS)</label><input name="videoUrl" type="url" inputmode="url" value="${esc(service.videoUrl || '')}" placeholder="https://...">${validServiceVideoUrl(service.videoUrl) ? `<a class="text-button" href="${esc(validServiceVideoUrl(service.videoUrl))}" target="_blank" rel="noopener noreferrer">Assistir ao vídeo ↗</a>` : ''}</div>
+    <div class="field full"><label>FOTOS DO SERVIÇO</label>${servicePhotoMarkup(service.photos)}<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="field-help">Fotos privadas, acessíveis apenas à equipe autorizada. Até 10 MB por imagem.</small></div>
+    ${formActions(service.id ? 'Salvar ficha' : 'Cadastrar serviço')}</form>`);
+  document.querySelector('#service-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.target, button = form.querySelector('[type="submit"]');
+    const data = Object.fromEntries(new FormData(form));
+    const videoUrl = validServiceVideoUrl(String(data.videoUrl || '').trim());
+    if (data.videoUrl && !videoUrl) return toast('O vídeo deve usar um link HTTPS válido.', 'error');
+    const files = [...form.elements.photos.files];
+    if ((service.photos?.length || 0) + files.length > 8) return toast('Limite de 8 fotos por serviço.', 'error');
+    button.disabled = true;
+    const record = { ...service, id: service.id || uid('s'), model: chosenModel, name: String(data.name).trim(), category: data.category, pricing: 'fixed', price: Number(data.price), cost: Number(data.cost), deadline: String(data.deadline).trim(), notes: String(data.notes || '').trim(), description: String(data.notes || '').trim(), videoUrl, photos: [...(service.photos || [])], active: service.active !== false, warrantyDays: Number(service.warrantyDays ?? state.settings.warrantyDays ?? 0) };
+    try {
+      await attachServicePhotos(record, files);
+      if (service.id) state.services = state.services.map(item => item.id === service.id ? record : item);
+      else state.services.unshift(record);
+      recordActivity('service', `${service.id ? 'Atualizado' : 'Cadastrado'}: ${record.name} · ${chosenModel}`);
+      saveState(); await flushStateSave();
+      closeModal(); navigate('services'); toast('Ficha salva no Supabase.');
+    } catch (error) { toast(error.message || 'Não foi possível salvar a ficha.', 'error'); button.disabled = false; }
+  });
+}
+function bulkServiceModal() {
+  const models = (state.deviceModels || []).slice().sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (!models.length) return toast('Cadastre ao menos um modelo antes de usar o cadastro em massa.', 'error');
+  openModal('Cadastro em massa', 'SERVIÇOS POR MODELO', `<div class="bulk-service-flow"><div class="bulk-service-steps" aria-label="Etapas"><span class="is-current">1 · Seleção</span><span>2 · Fichas</span><span>3 · Panorama</span></div><section id="bulk-step-1"><div class="form-grid"><div class="field"><label>CATEGORIA *</label><select id="bulk-category">${serviceCategoryOptions('Tela')}</select></div><div class="field"><label>NOME DO SERVIÇO *</label><input id="bulk-name" required maxlength="120" placeholder="Ex.: Tela OLED premium"></div><div class="field"><label>PRAZO PADRÃO *</label><input id="bulk-deadline" required maxlength="80" placeholder="Ex.: 2 dias úteis"></div><div class="field"><label>VALOR PADRÃO (R$) *</label><input id="bulk-price" type="number" min="0" step="0.01" required placeholder="0,00"></div><fieldset class="field full service-model-picker"><legend>MODELOS QUE RECEBERÃO O SERVIÇO *</legend>${models.map((model, index) => `<label><input type="checkbox" value="${esc(index)}"><span>${esc(model)}</span></label>`).join('')}</fieldset></div><div class="form-actions"><button type="button" class="ghost-button" data-action="close-modal">Cancelar</button><button type="button" class="primary-button" id="bulk-next">Continuar</button></div></section><section id="bulk-step-2" hidden></section><section id="bulk-step-3" hidden></section></div>`);
+  const steps = [...document.querySelectorAll('.bulk-service-steps span')];
+  const show = index => {
+    for (let i = 1; i <= 3; i++) document.querySelector(`#bulk-step-${i}`).hidden = i !== index;
+    steps.forEach((step, i) => step.classList.toggle('is-current', i === index - 1));
+  };
+  let selected = [];
+  document.querySelector('#bulk-next').addEventListener('click', () => {
+    const name = document.querySelector('#bulk-name'), deadline = document.querySelector('#bulk-deadline'), price = document.querySelector('#bulk-price');
+    for (const field of [name, deadline, price]) if (!field.reportValidity()) return;
+    selected = [...document.querySelectorAll('.service-model-picker input:checked')].map(input => models[Number(input.value)]);
+    if (!selected.length) return toast('Selecione ao menos um modelo.', 'error');
+    const target = document.querySelector('#bulk-step-2');
+    target.innerHTML = `<p class="field-help">Ajuste os dados de cada modelo. Os valores abaixo são sugestões preenchidas a partir da etapa anterior.</p><div class="bulk-service-models">${selected.map((model, index) => `<fieldset class="bulk-service-card" data-model-index="${index}"><legend>${esc(model)}</legend><div class="form-grid"><div class="field"><label>VALOR (R$) *</label><input name="price" type="number" min="0" step="0.01" required value="${esc(price.value)}"></div><div class="field"><label>CUSTO (R$) *</label><input name="cost" type="number" min="0" step="0.01" required placeholder="0,00"></div><div class="field full"><label>PRAZO *</label><input name="deadline" required maxlength="80" value="${esc(deadline.value)}"></div><div class="field full"><label>OBSERVAÇÕES TÉCNICAS</label><textarea name="notes" maxlength="2000" placeholder="Orientações específicas para ${esc(model)}"></textarea></div><div class="field full"><label>VÍDEO DE INSTRUÇÃO (LINK HTTPS)</label><input name="videoUrl" type="url" placeholder="https://..."></div><div class="field full"><label>FOTOS</label><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></div></div></fieldset>`).join('')}</div><div class="form-actions"><button type="button" class="ghost-button" id="bulk-back-1">Voltar</button><button type="button" class="primary-button" id="bulk-preview">Ver panorama</button></div>`;
+    associateFormLabels(target);
+    target.querySelector('#bulk-back-1').addEventListener('click', () => show(1));
+    target.querySelector('#bulk-preview').addEventListener('click', () => {
+      const cards = [...target.querySelectorAll('.bulk-service-card')];
+      for (const card of cards) for (const input of card.querySelectorAll('[required], [type="url"]')) if (!input.reportValidity()) return;
+      const invalidVideo = cards.some(card => card.querySelector('[name="videoUrl"]').value && !validServiceVideoUrl(card.querySelector('[name="videoUrl"]').value));
+      if (invalidVideo) return toast('Use somente links HTTPS para os vídeos.', 'error');
+      const tooMany = cards.some(card => card.querySelector('[name="photos"]').files.length > 8);
+      if (tooMany) return toast('Limite de 8 fotos por serviço.', 'error');
+      const preview = document.querySelector('#bulk-step-3');
+      preview.innerHTML = `<p class="field-help">Confira cada ficha antes de confirmar. Nenhum serviço foi gravado ainda.</p><div class="bulk-service-models">${cards.map((card, index) => `<article class="bulk-service-card"><h3>${esc(selected[index])}</h3><p><strong>${esc(name.value.trim())}</strong> · ${esc(document.querySelector('#bulk-category').value)}</p><p>Valor ${brl.format(Number(card.querySelector('[name="price"]').value))} · Custo ${brl.format(Number(card.querySelector('[name="cost"]').value))}</p><p>Prazo: ${esc(card.querySelector('[name="deadline"]').value)}</p><p>${esc(card.querySelector('[name="notes"]').value || 'Sem observações técnicas')}</p><small>${card.querySelector('[name="photos"]').files.length} foto(s) · ${card.querySelector('[name="videoUrl"]').value ? 'vídeo informado' : 'sem vídeo'}</small></article>`).join('')}</div><div class="form-actions"><button type="button" class="ghost-button" id="bulk-back-2">Ajustar fichas</button><button type="button" class="primary-button" id="bulk-confirm">Confirmar cadastro (${cards.length})</button></div>`;
+      preview.querySelector('#bulk-back-2').addEventListener('click', () => show(2));
+      preview.querySelector('#bulk-confirm').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        const records = [], uploaded = [];
+        try {
+          for (const [index, card] of cards.entries()) {
+            const fileInput = card.querySelector('[name="photos"]');
+            const record = { id: uid('s'), model: selected[index], category: document.querySelector('#bulk-category').value, name: name.value.trim(), pricing: 'fixed', price: Number(card.querySelector('[name="price"]').value), cost: Number(card.querySelector('[name="cost"]').value), deadline: card.querySelector('[name="deadline"]').value.trim(), notes: card.querySelector('[name="notes"]').value.trim(), description: card.querySelector('[name="notes"]').value.trim(), videoUrl: validServiceVideoUrl(card.querySelector('[name="videoUrl"]').value.trim()), photos: [], active: true, warrantyDays: Number(state.settings.warrantyDays || 0) };
+            uploaded.push(...await attachServicePhotos(record, [...fileInput.files]));
+            records.push(record);
+          }
+          state.services.unshift(...records);
+          recordActivity('service', `Cadastro em massa: ${name.value.trim()} em ${records.length} modelos`);
+          saveState(); await flushStateSave();
+          closeModal(); selectedServiceModel = ''; navigate('services'); toast(`${records.length} fichas cadastradas no Supabase.`);
+        } catch (error) {
+          if (!records.some(record => state.services.includes(record))) await Promise.all(uploaded.map(photo => deleteCompanyDocument(photo.storageId, 'services').catch(() => {})));
+          button.disabled = false; toast(error.message || 'Não foi possível confirmar o cadastro.', 'error');
+        }
+      });
+      show(3);
+    });
+    show(2);
   });
 }
 function orderModal(order = {}) {
@@ -1968,6 +2080,14 @@ function orderModal(order = {}) {
   }).join('');
   openModal(order.id ? `Editar ${order.id}` : 'Nova ordem de serviço', 'ASSISTÊNCIA TÉCNICA', `<form id="order-form" class="form-grid"><div class="field full"><label>CLIENTE CADASTRADO</label><select name="customerId" id="order-customer"><option value="">Cadastrar a partir dos dados abaixo</option>${customers.map(customer => `<option value="${esc(customer.id)}" data-name="${esc(customer.name)}" data-phone="${esc(customer.phone)}" ${order.customerId === customer.id ? 'selected' : ''}>${esc(customer.name)} · ${esc(customer.phone || 'sem telefone')}</option>`).join('')}</select></div><div class="field"><label>NOME DO CLIENTE *</label><input name="customer" id="order-customer-name" required value="${esc(order.customer)}" placeholder="Nome completo"></div><div class="field"><label>TELEFONE${anonymousOrder ? '' : ' *'}</label><input name="phone" id="order-customer-phone" ${anonymousOrder ? '' : 'required'} value="${esc(order.phone)}" placeholder="(11) 99999-9999"></div><div class="field full"><label>TIPO DE ATENDIMENTO *</label><select name="attendanceType" id="order-attendance-type"><option value="in_store_service" ${!pickupReturn ? 'selected' : ''}>${ATTENDANCE_LABELS.in_store_service}</option><option value="pickup_return" ${pickupReturn ? 'selected' : ''}>${ATTENDANCE_LABELS.pickup_return}</option></select></div><section class="field full fulfillment-address-fields" id="order-address-section" ${pickupReturn ? '' : 'hidden'}><div class="form-section address-form-heading"><h3>Endereço desta ordem de serviço</h3><p>A busca e a devolução usarão o endereço informado apenas nesta ordem.</p></div><div class="form-grid">${addressFieldsMarkup(selectedAddress)}</div></section><div class="field"><label>APARELHO *</label><input name="device" required value="${esc(order.device)}" placeholder="Ex.: iPhone 13 Pro"></div><div class="field"><label>IMEI</label><input name="imei" inputmode="numeric" maxlength="15" value="${esc(order.imei)}" placeholder="15 dígitos"></div><div class="field full"><label>DEFEITO RELATADO *</label><textarea name="issue" required placeholder="Descreva o problema informado pelo cliente...">${esc(order.issue)}</textarea></div><div class="field"><label>ESTADO DO APARELHO NA ENTRADA</label><textarea name="deviceCondition" placeholder="Ex.: riscos na lateral, tela trincada...">${esc(order.deviceCondition || '')}</textarea></div><div class="field"><label>ACESSÓRIOS RECEBIDOS</label><textarea name="accessories" placeholder="Ex.: capa, chip e carregador">${esc(order.accessories || '')}</textarea></div><section class="field full device-checklist"><div class="form-section"><h3>Checklist de entrada</h3><p>Marque somente o que foi testado e está funcionando.</p></div><div class="checklist-grid">${checklistMarkup}</div></section><div class="form-section"><h3>Serviço, orçamento e prazo</h3></div><div class="field full"><label>SERVIÇO *</label><select name="serviceId" id="order-service" required><option value="">Selecione...</option>${state.services.filter(service => service.active || service.id === order.serviceId).map(service => `<option value="${esc(service.id)}" data-price="${service.price ?? ''}" data-description="${esc(service.description || '')}" data-warranty="${Number(service.warrantyDays ?? state.settings.warrantyDays ?? 0)}" ${order.serviceId === service.id ? 'selected' : ''}>${esc(service.name)} — ${service.pricing === 'fixed' ? brl.format(service.price) : 'A consultar'}</option>`).join('')}</select></div><div class="field full"><label>DESCRIÇÃO TÉCNICA</label><textarea name="technicalDescription" id="order-technical-description" placeholder="Diagnóstico, peças e serviço a executar...">${esc(order.technicalDescription || '')}</textarea></div><section class="field full order-parts"><div class="form-section"><h3>Peças e produtos utilizados</h3><p>O estoque é reservado quando o orçamento é aprovado.</p></div><div class="order-parts-list">${partsMarkup || '<p class="field-help">Cadastre produtos e peças para vinculá-los à ordem.</p>'}</div></section><div class="field"><label>VALOR DO ORÇAMENTO (R$)</label><input name="value" id="order-value" type="number" min="0" step="0.01" value="${order.value ?? ''}" placeholder="Deixe vazio se a consultar"></div><div class="field"><label>APROVAÇÃO DO ORÇAMENTO</label><select name="quoteStatus">${Object.entries(QUOTE_STATUS_LABELS).map(([value, label]) => `<option value="${value}" ${(order.quoteStatus || 'pending') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div class="field"><label>FORMA DE PAGAMENTO</label><select name="payment"><option value="">A definir</option>${Object.entries(PAYMENT_LABELS).map(([value, label]) => `<option value="${value}" ${order.payment === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div><div class="field"><label>GARANTIA (DIAS)</label><input name="warrantyDays" id="order-warranty-days" type="number" min="0" max="3650" value="${Number(order.warrantyDays ?? state.settings.warrantyDays ?? 0)}"></div><div class="field"><label>PREVISÃO DE ENTREGA *</label><input name="dueAt" type="date" required value="${esc(order.dueAt || defaultDue)}"></div>${order.id ? `<div class="field"><label>STATUS DA ORDEM</label><select name="status">${Object.entries(statusMap).map(([value, [label]]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}<div class="form-section"><h3>Lembrete opcional</h3></div><div class="field full"><label>LEMBRETE</label><input name="reminder" value="${esc(order.reminder)}" placeholder="Ex.: Avisar o cliente quando a peça chegar"></div><div class="field full"><label>DATA E HORA DO LEMBRETE</label><input name="reminderAt" type="datetime-local" value="${esc(order.reminderAt)}"></div>${formActions(order.id ? 'Salvar alterações' : 'Criar ordem')}</form>`);
   const form = document.querySelector('#order-form');
+  if (order.serviceId && !state.services.some(service => service.id === order.serviceId)) {
+    const option = new Option(`${serviceName(order.serviceId, order)} · serviço anterior`, order.serviceId, true, true);
+    form.querySelector('#order-service').add(option);
+  }
+  for (const option of form.querySelector('#order-service').options) {
+    const service = state.services.find(item => item.id === option.value);
+    if (service?.model) option.textContent = `${service.model} · ${option.textContent}`;
+  }
   form.querySelector('.device-checklist p').textContent = 'Registre o resultado de cada teste na presença do cliente.';
   const attendanceSelect = document.querySelector('#order-attendance-type');
   const toggleAddress = () => {
@@ -2098,7 +2218,7 @@ function orderWhatsappUrl(order, kind) {
 
 function viewOrder(order) {
   if (!order) return;
-  const service = serviceName(order.serviceId);
+  const service = serviceName(order.serviceId, order);
   const customer = transactionCustomer(order);
   const checked = DEVICE_CHECKLIST.map(([key,label]) => `${label}: ${checklistStatus(order.checklist?.[key])}`);
   const photos = Array.isArray(order.photos) ? order.photos : [];
@@ -2654,8 +2774,13 @@ document.addEventListener('click', event => {
     case 'settings-tab': activateSettingsTab(button.dataset.tab); break;
     case 'new-product': productModal(); break;
     case 'edit-product': productModal(state.products.find(item => item.id === id)); break;
-    case 'new-service': serviceModal(); break;
-    case 'edit-service': serviceModal(state.services.find(item => item.id === id)); break;
+    case 'new-device-model': deviceModelModal(); break;
+    case 'open-service-model': selectedServiceModel = button.dataset.model || ''; renderServices(); break;
+    case 'back-service-models': selectedServiceModel = ''; renderServices(); break;
+    case 'bulk-service': bulkServiceModal(); break;
+    case 'new-service': serviceModal({}, button.dataset.model || selectedServiceModel); break;
+    case 'edit-service': { const service = state.services.find(item => item.id === id); if (service) serviceModal(service); break; }
+    case 'view-service-photo': readCompanyDocument(id, 'services').then(url => window.open(url, '_blank', 'noopener,noreferrer')).catch(error => toast(error.message, 'error')); break;
     case 'new-customer': customerModal(); break;
     case 'edit-customer': customerModal(state.customers.find(item => item.id === id)); break;
     case 'view-customer': viewCustomer(state.customers.find(item => item.id === id)); break;

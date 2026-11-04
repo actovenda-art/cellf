@@ -731,6 +731,44 @@ kbd { font-size: 10px; color: #666e68; }
 .cell-main small { font-size: 10px; }
 .money { font-feature-settings: "tnum"; white-space: nowrap; }
 
+.service-model-summary { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 20px; color:var(--muted); font-size:12px; }
+.service-model-summary span { padding:8px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; }
+.service-model-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(225px,1fr)); gap:14px; }
+.service-model-card { display:flex; align-items:center; gap:14px; min-height:112px; padding:18px; border:1px solid var(--line); border-radius:18px; background:#fff; color:var(--ink); text-align:left; cursor:pointer; transition:transform .2s,border-color .2s,box-shadow .2s; }
+.service-model-card:hover { transform:translateY(-3px); border-color:var(--accent); box-shadow:0 14px 32px rgba(20,36,22,.08); }
+.service-model-card:focus-visible { outline:3px solid #42b9e9; outline-offset:2px; }
+.service-model-glyph { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:12px; background:#eaf8bb; font-size:21px; }
+.service-model-card > span:nth-child(2) { flex:1; min-width:0; }
+.service-model-card strong,.service-model-card small { display:block; overflow-wrap:anywhere; }
+.service-model-card strong { font-size:15px; }
+.service-model-card small { margin-top:5px; color:var(--muted); font-size:11px; }
+.service-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:22px; }
+.service-category-card { min-width:0; padding:18px; border:1px solid var(--line); border-radius:18px; background:#fff; }
+.service-category-card header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.service-category-card h2 { margin:0; font-size:17px; }
+.service-category-card header span { display:grid; place-items:center; min-width:26px; height:26px; border-radius:50%; background:#eff4e2; font-size:11px; font-weight:700; }
+.service-category-empty { margin:0; padding:12px 0; color:var(--muted); font-size:12px; }
+.service-entry { display:flex; justify-content:space-between; gap:15px; padding:14px 0; border-top:1px solid var(--line); }
+.service-entry > div:first-child { min-width:0; }
+.service-entry strong,.service-entry small { display:block; overflow-wrap:anywhere; }
+.service-entry small { margin-top:5px; color:var(--muted); font-size:11px; line-height:1.45; }
+.service-entry-actions { display:grid; justify-items:end; align-content:start; gap:8px; flex:0 0 auto; }
+.service-photo-list { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.bulk-service-steps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+.bulk-service-steps span { padding:7px 10px; border-radius:999px; background:#f0f3e8; color:var(--muted); font-size:11px; }
+.bulk-service-steps .is-current { background:#d9f15a; color:#111; font-weight:750; }
+.service-model-picker { display:flex; flex-wrap:wrap; gap:8px; padding:12px; border:1px solid var(--line); border-radius:12px; }
+.service-model-picker legend { padding:0 5px; font-size:11px; font-weight:700; }
+.service-model-picker label { display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; font-size:12px; }
+.service-model-picker input { width:auto; height:auto; }
+.bulk-service-models { display:grid; gap:14px; max-height:55vh; overflow:auto; margin:16px 0; padding-right:4px; }
+.bulk-service-card { min-width:0; margin:0; padding:15px; border:1px solid var(--line); border-radius:14px; background:#fff; }
+.bulk-service-card legend { padding:0 6px; font-weight:750; }
+.bulk-service-card h3 { margin:0 0 8px; font-size:16px; }
+.bulk-service-card p { margin:5px 0; color:var(--ink); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.bulk-service-card small { color:var(--muted); }
+@media (max-width:760px) { .service-category-grid { grid-template-columns:1fr; } .service-entry { flex-wrap:wrap; } .service-entry-actions { display:flex; width:100%; justify-content:space-between; align-items:center; } .service-model-grid { grid-template-columns:1fr; } }
+
 .empty-state, .table-empty, .report-placeholder {
   display: grid;
   justify-items: center;

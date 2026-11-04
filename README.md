@@ -12,7 +12,7 @@ Sistema de gestão para assistência técnica e comércio de celulares, com iden
 - **Páginas públicas:** apresentação em `/` e loja online em `/loja`. Solicitar orçamento abre um modal em ambas, antes ou depois do login, sem criar uma página separada.
 - **Loja online:** publicação individual de produtos, carrinho, conta por CPF e PIN de quatro dígitos, retirada ou entrega, Checkout Stripe, histórico de compras e ordens, garantias, gráfico de utilização e avaliações. Comentários de avaliações ficam privados; a vitrine publica apenas quantidades de avaliações positivas e negativas.
 - **Solicitar orçamento:** formulário público ou autenticado com modelo, histórico e fotos privadas da frente e de trás do aparelho.
-- **Serviços:** catálogo de reparos com preço, custo, duração, garantia e descrição técnica padrão.
+- **Serviços:** catálogo por modelo de aparelho e dez categorias de reparo, com ficha individual (nome, valor, custo, prazo, observações, link de vídeo e fotos privadas) e cadastro em massa com panorama antes da confirmação.
 - **Vendas / PDV:** atendimento de balcão, registro de vendas e cobrança segura pelo Stripe Checkout.
 - **Contas a pagar:** controle de vencimentos e confirmação de pagamentos.
 - **Caixa e recebimentos:** abertura, suprimento, sangria, recebimentos parciais de OS e conferência de fechamento.
@@ -56,6 +56,8 @@ Os testes verificam a disponibilidade das telas, dos arquivos estáticos, da ide
 Os testes verificam também a autenticação, a persistência remota, as políticas de segurança do banco, a privacidade do bucket e a ausência de chaves administrativas no navegador.
 
 ## Configurar o Supabase
+
+O catálogo não possui tabela independente: fica no array `services` do registro `cellf_app_state`. Na primeira leitura autenticada após esta versão, o servidor limpa somente esse array, preserva os nomes dos serviços nas ordens antigas, extrai os modelos das ordens e marca a migração `models-v1`. A limpeza não se repete. Fotos novas ficam no escopo privado `services/` do bucket; o vídeo é informado por link HTTPS.
 
 1. No SQL Editor do projeto Supabase, execute o arquivo `supabase/schema.sql`. Ele cria a estrutura de dados com Row Level Security (RLS), restringe o acesso à função de serviço e prepara o bucket privado de documentos.
 2. Copie `.env.example` para `.env` e configure as variáveis:
