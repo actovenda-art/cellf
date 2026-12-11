@@ -2522,7 +2522,6 @@ function renderCloudAccess(mode = 'login', message = '') {
       <div class="cloud-access-body">
         <div class="cloud-access-heading"><span class="cloud-access-kicker">ACESSO SEGURO</span><h1 id="cloud-access-title">${esc(title)}</h1>${description ? `<p>${esc(description)}</p>` : ''}</div>
         ${login ? `<form id="cloud-login-form" class="cloud-login-form" method="post" autocomplete="on">
-          <div class="cloud-account"><span class="cloud-account-avatar" aria-hidden="true">C</span><span><strong>Administrador <span data-brand-name>Cellf</span></strong><small>Ambiente empresarial protegido</small></span><span class="cloud-account-check" aria-hidden="true">✓</span></div>
           <div class="field"><label for="cloud-email">E-MAIL</label><input id="cloud-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="nome@empresa.com.br" aria-describedby="cloud-login-status" required></div>
           <div class="field cloud-password-field"><label for="cloud-password">SENHA DE ACESSO</label><div class="cloud-password-control"><input id="cloud-password" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" aria-describedby="cloud-login-status" required><button type="button" class="cloud-password-toggle" data-action="toggle-cloud-password" aria-label="Mostrar senha" aria-pressed="false">◉</button></div></div>
           <section class="cloud-privacy" aria-label="Privacidade e cookies">

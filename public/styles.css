@@ -2507,6 +2507,27 @@ body.cloud-auth-mode .content { display: block; padding: 0; }
 .cellf-login-dialog::backdrop { background: rgba(0, 0, 0, .72); backdrop-filter: blur(6px); }
 .cellf-login-dialog .cloud-access-footer { color: #536050; padding-bottom: 18px; }
 .cellf-login-close { position: absolute; z-index: 3; top: 12px; right: 12px; display: grid; place-items: center; padding: 0; line-height: 1; width: 40px; height: 40px; border: 0; border-radius: 50%; color: #fff; background: #101310; font-size: 26px; cursor: pointer; }
+.cellf-login-dialog { width: min(410px, calc(100vw - 28px)); border-radius: 22px; box-shadow: 0 24px 80px rgb(0 0 0 / .35); }
+.cellf-login-dialog .cloud-access-screen { width: 100%; }
+.cellf-login-dialog .cloud-access-card { border: 0; border-radius: 0; box-shadow: none; }
+.cellf-login-dialog .cloud-brand {
+  height: 84px;
+  padding: 16px 58px 16px 24px;
+  justify-items: start;
+  border-bottom: 1px solid #e6ece0;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 42%, white), #f8faf5 80%);
+}
+.cellf-login-dialog .cloud-brand img { width: min(154px, 100%); }
+.cellf-login-dialog .cloud-brand::after { display: none; }
+.cellf-login-dialog .cellf-login-close { width: 44px; height: 44px; top: 20px; right: 14px; background: #fff; color: #101310; border: 1px solid #dfe6db; }
+.cellf-login-dialog .cellf-login-close:hover { background: #eff3eb; }
+.cellf-login-dialog .cloud-access-body { padding: 23px clamp(18px, 5vw, 28px) 19px; }
+.cellf-login-dialog .cloud-access-heading { margin-bottom: 20px; }
+.cellf-login-dialog .cloud-login-form { gap: 14px; }
+.cellf-login-dialog .cloud-access-security { margin-top: 15px; padding-top: 12px; }
+.cellf-login-dialog .cloud-login-status:empty { display: none; }
+.cellf-login-dialog .cloud-privacy-details summary { min-height: 32px; }
+.cellf-login-dialog .cloud-privacy-consent { min-height: 32px; align-items: center; }
 @media (max-width: 1080px) {
   .cellf-public-hero { grid-template-columns: 1fr; gap: 32px; padding-right: 28px; padding-left: 28px; }
   .cellf-hero-copy { min-width: 0; }
