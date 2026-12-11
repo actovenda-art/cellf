@@ -658,11 +658,55 @@ function reminderRow(o) {
   return `<div class="reminder"><div class="reminder-date"><span><strong>${String(d.getDate()).padStart(2,'0')}</strong>${d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','').toUpperCase()}</span></div><div><strong>${esc(o.customer)} · ${esc(o.device)}</strong><small>${esc(o.reminder)} · ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small></div></div>`;
 }
 
+const SHOP_DRAFTS = [
+  ["Cabos","Cabo Tipo-C para Tipo-C 60W Reforçado – Carregamento Rápido","Cabo de alta resistência, ideal para carregamento rápido e transferência de dados em dispositivos compatíveis."],
+  ["Cabos","Cabo USB para Tipo-C 3A Reforçado","Ideal para o dia a dia, oferece praticidade no carregamento e conexão com fontes USB convencionais."],
+  ["Cabos","Cabo USB-C para Lightning iPhone Carregamento Rápido","Cabo desenvolvido para conectar seu iPhone a fontes USB-C, permitindo carregamento rápido em aparelhos compatíveis."],
+  ["Cabos","Cabo Lightning para iPhone USB 1 Metro","Solução prática para carregar e conectar dispositivos Apple com entrada Lightning a fontes USB convencionais."],
+  ["Cabos","Cabo Carregador Universal 3 em 1 para Celulares","Mais praticidade para quem possui diferentes dispositivos. Um único cabo permite conectar aparelhos com três padrões de entrada."],
+  ["Fontes","Carregador Turbo USB-C PD 20W","Fonte compacta com tecnologia Power Delivery, ideal para carregamento rápido de smartphones compatíveis."],
+  ["Fontes","Fonte Carregador Super Rápido 25W USB-C","Carregador de alta eficiência para dispositivos compatíveis com carregamento rápido de até 25W."],
+  ["Fontes","Fonte Turbo 33W Carregamento Rápido","Fonte de alta potência para quem busca mais agilidade no carregamento de dispositivos compatíveis."],
+  ["Fontes","Fonte USB-C 30W Turbo para iPhone e Android","Carregador compacto e potente, indicado para smartphones e tablets que utilizam tecnologia de carregamento USB-C PD."],
+  ["Fontes","Carregador Turbo 45W Duas Saídas USB-C + USB","Carregue dois dispositivos com mais praticidade utilizando uma única fonte. Ideal para casa, trabalho e viagens."],
+  ["Power banks","Carregador Portátil Power Bank 10.000mAh Turbo 22,5W","Tenha energia extra onde estiver! Power bank compacto, com carregamento rápido e indicador digital de bateria."],
+  ["Power banks","Power Bank 20.000mAh Carregamento Rápido 22,5W","Mais autonomia para seus dispositivos! Bateria portátil de alta capacidade, ideal para viagens, trabalho e uso diário."],
+  ["Celulares","Smartphone Samsung Galaxy A07 4G","Aproveite uma tela ampla, câmera de 50MP e bateria de longa duração. Uma ótima opção para redes sociais, vídeos e atividades do dia a dia. Confirme a memória, a RAM e a conectividade da variante antes de publicar."],
+  ["Celulares","Samsung Galaxy A17","Um smartphone para quem busca qualidade de imagem, boa experiência multimídia e desempenho para as tarefas cotidianas. Confirme a memória, a RAM e a conectividade da variante antes de publicar."],
+  ["Celulares","Celular Motorola Moto G06","Tela ampla, bateria de excelente capacidade e câmera de 50MP. Uma alternativa para quem procura praticidade e entretenimento. Confirme a memória, a RAM e a conectividade da variante antes de publicar."],
+  ["Celulares","Smartphone Motorola Moto G15","Ideal para quem procura um celular versátil, com tela ampla, boa capacidade de bateria e recursos para o dia a dia. Confirme a memória, a RAM e a conectividade da variante antes de publicar."],
+  ["Adaptadores","Adaptador USB-C para P2 3,5mm para Fone de Ouvido","Volte a utilizar seu fone de ouvido com entrada P2 em smartphones com conexão USB-C. Compacto, prático e fácil de transportar."],
+];
+
+async function importShopDrafts(button) {
+  if (!cloudConnection.authenticated || !canAccess('products')) return;
+  const existing = new Set(state.products.map(product => normalize(product.sku)));
+  const drafts = SHOP_DRAFTS.map(([category, name, description], index) => {
+    const sku = `CELLF-CAT-${String(index + 1).padStart(2, '0')}`;
+    return { id: sku.toLowerCase(), sku, category, name, description, price: 0, cost: 0, stock: 0, minimum: 0, online: false };
+  }).filter(product => !existing.has(normalize(product.sku)) && !state.products.some(item => item.id === product.id));
+  if (!drafts.length) return toast('Os rascunhos deste catálogo já estão cadastrados.');
+  if (!window.confirm(`Adicionar ${drafts.length} rascunhos ao estoque? Nenhum será publicado agora.`)) return;
+  button.disabled = true;
+  state.products = [...drafts, ...state.products];
+  try {
+    saveState();
+    await flushStateSave();
+    if (currentView === 'products') renderProducts();
+    toast(`${drafts.length} rascunhos salvos. Preencha preço e estoque antes de publicar.`);
+  } catch (error) {
+    state.products = state.products.filter(item => !drafts.includes(item));
+    toast(error.message || 'Não foi possível salvar os rascunhos.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderProducts() {
   const lowStock = state.products.filter(product => product.stock <= product.minimum);
   const stockCost = state.products.reduce((total, product) => total + Number(product.cost || 0) * Number(product.stock || 0), 0);
   const stockRetail = state.products.reduce((total, product) => total + Number(product.price || 0) * Number(product.stock || 0), 0);
-  content.innerHTML = `${pageHeading('INVENTÁRIO', 'Produtos e estoque', `${state.products.length} produtos cadastrados na sua loja`, '<button class="ghost-button" data-action="stock-movement">↕ Movimentar estoque</button><button class="primary-button" data-action="new-product">＋ Novo produto</button>')}
+  content.innerHTML = `${pageHeading('INVENTÁRIO', 'Produtos e estoque', `${state.products.length} produtos cadastrados na sua loja`, '<button class="ghost-button" data-action="import-shop-drafts">Importar anúncios do catálogo</button><button class="ghost-button" data-action="stock-movement">↕ Movimentar estoque</button><button class="primary-button" data-action="new-product">＋ Novo produto</button>')}
   <div class="summary-strip insight-grid">
     ${statCard('PRODUTOS CADASTRADOS', state.products.length, '◇', `${new Set(state.products.map(product => product.category)).size} categorias`)}
     ${statCard('ESTOQUE BAIXO', lowStock.length, '!', lowStock.length ? 'Precisam de reposição' : 'Nenhum item em alerta')}
@@ -2754,6 +2798,7 @@ document.addEventListener('click', event => {
     case 'profile': navigate('settings'); break;
     case 'settings-tab': activateSettingsTab(button.dataset.tab); break;
     case 'new-product': productModal(); break;
+    case 'import-shop-drafts': importShopDrafts(button); break;
     case 'edit-product': productModal(state.products.find(item => item.id === id)); break;
     case 'new-device-model': deviceModelModal(); break;
     case 'open-service-model': selectedServiceModel = button.dataset.model || ''; renderServices(); break;
