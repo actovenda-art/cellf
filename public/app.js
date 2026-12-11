@@ -54,54 +54,14 @@ function offsetDate(days = 0, reference = new Date()) {
 }
 
 const seed = {
-  products: [
-    { id: 'prd-carregador-iphone', sku: 'CAR-IPH-TC-LG', name: 'Carregador iPhone tipo C/Lightning', category: 'Carregadores', cost: 20, price: 40, stock: 0, minimum: 0 },
-    { id: 'prd-cabo-lightning-2m', sku: 'CAB-LGT-2M', name: 'Cabo Lightning 2M', category: 'Cabos', cost: 13, price: 35, stock: 0, minimum: 0 },
-    { id: 'prd-cabo-fita', sku: 'CAB-FITA-TC-LG', name: 'Cabo fita tipo C/Lightning', category: 'Cabos', cost: 14, price: 35, stock: 0, minimum: 0 },
-    { id: 'prd-pelicula-xr', sku: 'PEL-IPXR-3D', name: 'Película iPhone XR 3D Vidro', category: 'Películas', cost: 2, price: 35, stock: 0, minimum: 0 },
-    { id: 'prd-chip-tim', sku: 'CHIP-TIM', name: 'Chip Tim', category: 'Telefonia', cost: 10, price: 25, stock: 0, minimum: 0 },
-    { id: 'prd-pelicula-g84', sku: 'PEL-G84-3D', name: 'Película G84 Vidro 3D', category: 'Películas', cost: 2, price: 20, stock: 0, minimum: 0 },
-    { id: 'prd-carregador-gold', sku: 'CAR-TC-GOLD', name: 'Carregador tipo C Gold', category: 'Carregadores', cost: 23, price: 49, stock: 0, minimum: 0 },
-    { id: 'prd-pelicula-g62', sku: 'PEL-G62', name: 'Película G62 Tela', category: 'Películas', cost: 0, price: 20, stock: 0, minimum: 0 },
-    { id: 'prd-pelicula-a05s', sku: 'PEL-A05S', name: 'Película A05s', category: 'Películas', cost: 0, price: 0, stock: 0, minimum: 0 },
-    { id: 'prd-gaveta-g8', sku: 'GAV-CHIP-G8P', name: 'Gaveta Chip G8+', category: 'Peças', cost: 20, price: 35, stock: 0, minimum: 0 },
-    { id: 'prd-suporte-veicular', sku: 'SUP-VEIC', name: 'Suporte veicular', category: 'Acessórios', cost: 15, price: 40, stock: 0, minimum: 0 },
-    { id: 'prd-pendrive-16gb', sku: 'PEN-16GB', name: 'Pendrive 16GB', category: 'Armazenamento', cost: 0, price: 20, stock: 0, minimum: 0 }
-  ],
+  products: [],
   services: [],
   deviceModels: [],
   serviceCatalogVersion: 'models-v1',
-  orders: [
-    { id: 'OS-20260912-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Moto G84', imei: '', issue: 'Conserto de tela', serviceId: 'srv-g84-tela', serviceCost: 0, value: 280, payment: 'pix', paymentDetails: 'Pix', status: 'delivered', createdAt: '2026-09-12', dueAt: '2026-09-12', deliveredAt: '2026-09-12T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
-    { id: 'OS-20260915-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Moto G62', imei: '', issue: 'Conserto de tela', serviceId: 'srv-g62-tela', serviceCost: 128, value: 330, payment: 'cash', paymentDetails: 'Dinheiro', status: 'delivered', createdAt: '2026-09-15', dueAt: '2026-09-15', deliveredAt: '2026-09-15T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
-    { id: 'OS-20260916-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'iPhone XR', imei: '', issue: 'Troca de bateria', serviceId: 'srv-iphone-xr-bateria', serviceCost: 94, value: 190, payment: 'credit', paymentDetails: 'Crédito 3x', status: 'delivered', createdAt: '2026-09-16', dueAt: '2026-09-16', deliveredAt: '2026-09-16T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
-    { id: 'OS-20260916-02', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Samsung A05s', imei: '', issue: 'Conserto de tela', serviceId: 'srv-a05s-tela', serviceCost: 103, value: 280, payment: 'debit', paymentDetails: 'Débito', status: 'delivered', createdAt: '2026-09-16', dueAt: '2026-09-16', deliveredAt: '2026-09-16T13:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
-    { id: 'OS-20260916-03', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'iPhone', imei: '', issue: 'Limpeza do conector', serviceId: 'srv-iphone-limpeza-conector', serviceCost: 12, value: 60, payment: 'cash', paymentDetails: 'Dinheiro', status: 'delivered', createdAt: '2026-09-16', dueAt: '2026-09-16', deliveredAt: '2026-09-16T14:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' },
-    { id: 'OS-20260917-01', customerId: '', customer: ANONYMOUS_CUSTOMER, phone: '', device: 'Moto G8+', imei: '', issue: 'Reparo da gaveta do chip', serviceId: 'srv-g8-gaveta-chip', serviceCost: 0, value: 20, payment: 'pix', paymentDetails: 'Pix', status: 'delivered', createdAt: '2026-09-17', dueAt: '2026-09-17', deliveredAt: '2026-09-17T12:00:00-03:00', attendanceType: 'in_store_service', reminderAt: '', reminder: '' }
-  ],
-  payables: [
-    { id: 'fix-alimentacao', description: 'Alimentação', supplier: 'Não informado', category: 'Despesa fixa', amount: 756, dueAt: '2026-09-01', paid: false },
-    { id: 'fix-aluguel', description: 'Aluguel', supplier: 'Não informado', category: 'Despesa fixa', amount: 1950, dueAt: '2026-09-10', paid: false },
-    { id: 'fix-internet', description: 'Internet', supplier: 'Não informado', category: 'Despesa fixa', amount: 110, dueAt: '2026-09-10', paid: false },
-    { id: 'fix-dae', description: 'DAE', supplier: 'Não informado', category: 'Despesa fixa', amount: 180, dueAt: '2026-09-25', paid: false },
-    { id: 'fix-cpfl', description: 'CPFL', supplier: 'Não informado', category: 'Despesa fixa', amount: 100, dueAt: '2026-09-25', paid: false }
-  ],
+  orders: [],
+  payables: [],
   customers: [],
-  sales: [
-    { id: 'v-20260910-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-carregador-iphone', name: 'Carregador iPhone tipo C/Lightning', sku: 'CAR-IPH-TC-LG', quantity: 1, unitPrice: 40, cost: 20 }], subtotal: 40, discount: 0, total: 40, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-10T12:00:00-03:00' },
-    { id: 'v-20260910-02', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-cabo-lightning-2m', name: 'Cabo Lightning 2M', sku: 'CAB-LGT-2M', quantity: 1, unitPrice: 35, cost: 13 }], subtotal: 35, discount: 0, total: 35, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-10T12:05:00-03:00' },
-    { id: 'v-20260911-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-cabo-fita', name: 'Cabo fita tipo C/Lightning', sku: 'CAB-FITA-TC-LG', quantity: 1, unitPrice: 35, cost: 14 }], subtotal: 35, discount: 0, total: 35, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-11T12:00:00-03:00' },
-    { id: 'v-20260911-02', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-pelicula-xr', name: 'Película iPhone XR 3D Vidro', sku: 'PEL-IPXR-3D', quantity: 1, unitPrice: 35, cost: 2 }], subtotal: 35, discount: 0, total: 35, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-11T12:05:00-03:00' },
-    { id: 'v-20260911-03', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-chip-tim', name: 'Chip Tim', sku: 'CHIP-TIM', quantity: 1, unitPrice: 25, cost: 10 }], subtotal: 25, discount: 0, total: 25, payment: 'debit', paymentDetails: 'Débito', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-11T12:10:00-03:00' },
-    { id: 'v-20260912-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-pelicula-g84', name: 'Película G84 Vidro 3D', sku: 'PEL-G84-3D', quantity: 1, unitPrice: 20, cost: 2 }], subtotal: 20, discount: 0, total: 20, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-12T12:05:00-03:00' },
-    { id: 'v-20260914-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-carregador-gold', name: 'Carregador tipo C Gold', sku: 'CAR-TC-GOLD', quantity: 1, unitPrice: 49, cost: 23 }], subtotal: 49, discount: 0, total: 49, payment: 'debit', paymentDetails: 'Débito', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-14T12:00:00-03:00' },
-    { id: 'v-20260915-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-pelicula-g62', name: 'Película G62 Tela', sku: 'PEL-G62', quantity: 1, unitPrice: 20, cost: 0 }], subtotal: 20, discount: 0, total: 20, payment: 'cash', paymentDetails: 'Dinheiro', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-15T12:05:00-03:00' },
-    { id: 'v-20260916-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-pelicula-a05s', name: 'Película A05s', sku: 'PEL-A05S', quantity: 1, unitPrice: 0, cost: 0 }], subtotal: 0, discount: 0, total: 0, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-16T13:05:00-03:00' },
-    { id: 'v-20260917-01', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-gaveta-g8', name: 'Gaveta Chip G8+', sku: 'GAV-CHIP-G8P', quantity: 1, unitPrice: 35, cost: 20 }], subtotal: 35, discount: 0, total: 35, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-17T12:05:00-03:00' },
-    { id: 'v-20260917-02', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-suporte-veicular', name: 'Suporte veicular', sku: 'SUP-VEIC', quantity: 1, unitPrice: 40, cost: 15 }], subtotal: 40, discount: 0, total: 40, payment: 'pix', paymentDetails: 'Pix', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-17T12:10:00-03:00' },
-    { id: 'v-20260917-03', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-pendrive-16gb', name: 'Pendrive 16GB', sku: 'PEN-16GB', quantity: 1, unitPrice: 20, cost: 0 }], subtotal: 20, discount: 0, total: 20, payment: 'debit', paymentDetails: 'Débito', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-17T12:15:00-03:00' },
-    { id: 'v-20260917-04', customerId: '', customer: ANONYMOUS_CUSTOMER, customerDocument: '', customerPhone: '', items: [{ productId: 'prd-chip-tim', name: 'Chip Tim', sku: 'CHIP-TIM', quantity: 1, unitPrice: 25, cost: 10 }], subtotal: 25, discount: 0, total: 25, payment: 'debit', paymentDetails: 'Débito', attendanceType: 'counter_sale', deliveryAddress: null, status: 'paid', createdAt: '2026-09-17T12:20:00-03:00' }
-  ],
+  sales: [],
   deliveries: [],
   appointments: [],
   stockMovements: [],
@@ -170,31 +130,10 @@ const statusMap = {
   cancelled: ['Cancelado', 'overdue']
 };
 
-function loadState(source = null, { applyOperationalImport = false } = {}) {
-  const fallback = structuredClone(seed);
-
+function loadState(source = null) {
   try {
-    const storedSource = source && typeof source === 'object' && !Array.isArray(source)
-      ? source
-      : fallback;
-    const sourceState = storedSource && typeof storedSource === 'object' && !Array.isArray(storedSource) ? storedSource : fallback;
-    const stored = applyOperationalImport && sourceState.operationalDataVersion !== OPERATIONAL_DATA_VERSION
-      ? {
-          ...sourceState,
-          products: structuredClone(seed.products),
-          services: structuredClone(seed.services),
-          orders: structuredClone(seed.orders),
-          payables: structuredClone(seed.payables),
-          customers: [],
-          sales: structuredClone(seed.sales),
-          deliveries: [],
-          appointments: [],
-          stockMovements: [],
-          activity: [],
-          issuedDocuments: [],
-          operationalDataVersion: OPERATIONAL_DATA_VERSION
-        }
-      : sourceState;
+    const stored = source && typeof source === 'object' && !Array.isArray(source)
+      ? source : structuredClone(seed);
     const migrated = {
       ...stored,
       products: Array.isArray(stored.products) ? stored.products : structuredClone(seed.products),
@@ -2517,6 +2456,10 @@ function exportReport() {
 function setShellAccess(enabled) {
   const accessible = Boolean(enabled);
   document.body.classList.toggle('cloud-auth-mode', !accessible);
+  for (const selector of ['#sidebar', '.topbar']) {
+    const element = document.querySelector(selector);
+    if (element) element.hidden = !accessible;
+  }
   document.querySelectorAll('.nav-item, .topbar button, .user-card, .cloud-logout-button').forEach(button => {
     button.disabled = !accessible;
   });
@@ -2724,13 +2667,8 @@ async function loadRemoteState() {
   pendingStateRevision = 0;
   persistedStateRevision = 0;
   if (payload.state && typeof payload.state === 'object' && !Array.isArray(payload.state)) {
-    const requiresOperationalImport = payload.state.operationalDataVersion !== OPERATIONAL_DATA_VERSION;
-    state = loadState(payload.state, { applyOperationalImport: currentAccess.admin });
+    state = loadState(payload.state);
     cloudConnection.updatedAt = payload.updatedAt || null;
-    if (requiresOperationalImport && currentAccess.admin) {
-      pendingStateRevision += 1;
-      await flushStateSave();
-    }
     return state;
   }
 
