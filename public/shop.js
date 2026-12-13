@@ -25,6 +25,12 @@
   function itemCount() { return [...cart.values()].reduce((sum, quantity) => sum + quantity, 0); }
   function total() { return [...cart].reduce((sum, [id, quantity]) => sum + (catalog.products.find(product => product.id === id)?.price || 0) * quantity, 0); }
   function productVisual(product) {
+    if (product.imageUrl) {
+      const url = URL.canParse(product.imageUrl) ? new URL(product.imageUrl) : null;
+      if (url?.protocol === 'https:' && !url.username && !url.password) {
+        return `<div class="shop-product-visual shop-product-photo"><img src="${escape(url.href)}" alt="${escape(product.name)} — imagem ilustrativa" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>`;
+      }
+    }
     const label = String(product.category || 'CELLF').slice(0, 18).toUpperCase();
     return `<div class="shop-product-visual" aria-hidden="true"><span>${escape(label)}</span><svg viewBox="0 0 96 96" fill="none"><rect x="28" y="8" width="40" height="80" rx="9" stroke="currentColor" stroke-width="4"/><path d="M39 16h18M42 79h12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="47" r="12" stroke="currentColor" stroke-width="3"/><path d="M48 40v14m-7-7h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>`;
   }

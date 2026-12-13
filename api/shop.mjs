@@ -97,6 +97,19 @@ async function mutateMain(change) {
     catch (error) { if (error.code !== 'STATE_CONFLICT' || attempt === 3) throw error; }
   }
 }
+async function productImageUrl(id) {
+  if (typeof id !== 'string' || !/^product-photo-[a-z0-9-]{1,100}$/.test(id)) return '';
+  try {
+    const { url, bucket } = getSupabaseConfig();
+    const path = `/${encodeURIComponent(bucket)}/products/${id}`;
+    const signed = await supabaseRequest('/storage/v1/object/sign' + path, { method: 'POST', body: { expiresIn: 300 } });
+    const raw = signed?.signedURL || signed?.signedUrl;
+    if (!raw) return '';
+    const image = new URL(raw.startsWith('/') ? url + '/storage/v1' + raw : raw);
+    return image.origin === new URL(url).origin && image.pathname === '/storage/v1/object/sign' + path ? image.href : '';
+  } catch { return ''; }
+}
+
 function availableProducts(state) {
   const reserved = new Map();
   // The storefront and the in-store POS must count the same pending Stripe sales.
@@ -200,7 +213,12 @@ async function uploadQuoteImage(data, id, side) {
 async function handleGet(request, response, operation, createClient) {
   if (operation === 'catalog') {
     const state = (await readMain()).state;
-    return sendJson(response, 200, { products: availableProducts(state), ratings: ratingCounts(state), deliverySlots: deliverySlots(state), deliveryEnabled: true, deliveryFee: DELIVERY_FEE, deliveryArea: DELIVERY_AREA });
+    const photos = new Map((state.products || []).map(product => [product.id, product.photo?.storageId]));
+    const products = await Promise.all(availableProducts(state).map(async product => {
+      const imageUrl = await productImageUrl(photos.get(product.id));
+      return imageUrl ? { ...product, imageUrl } : product;
+    }));
+    return sendJson(response, 200, { products, ratings: ratingCounts(state), deliverySlots: deliverySlots(state), deliveryEnabled: true, deliveryFee: DELIVERY_FEE, deliveryArea: DELIVERY_AREA });
   }
   if (operation === 'session') {
     const account = await customerFor(request, false);

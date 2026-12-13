@@ -34,7 +34,7 @@ function validatedId(value) {
 
 function validatedScope(value) {
   const scope = typeof value === 'string' && value.trim() ? value.trim() : 'company';
-  if (!['company', 'orders', 'devices', 'branding', 'services'].includes(scope)) {
+  if (!['company', 'orders', 'devices', 'branding', 'services'].includes(scope) && scope !== 'products') {
     throw new ApiError(400, 'INVALID_DOCUMENT_SCOPE', 'A categoria do arquivo é inválida.');
   }
   return scope;
@@ -98,6 +98,9 @@ function validateUpload(value) {
   }
 
   const scope = validatedScope(value.scope);
+  if (scope === 'products' && !['image/png', 'image/jpeg', 'image/webp'].includes(contentType)) {
+    throw new ApiError(400, 'INVALID_PRODUCT_IMAGE', 'Envie uma foto JPG, PNG ou WebP.');
+  }
   if (scope === 'branding' && (!['image/png', 'image/jpeg', 'image/webp'].includes(contentType) || size > 2 * 1024 * 1024)) {
     throw new ApiError(400, 'INVALID_BRAND_IMAGE', 'Envie uma logo em PNG, JPG ou WebP de até 2 MB.');
   }

@@ -1911,15 +1911,35 @@ function productModal(product = {}) {
     <div class="field"><label>ESTOQUE ATUAL *</label><input name="stock" type="number" min="0" required value="${product.stock??0}"></div>
     <div class="field"><label>ESTOQUE MÍNIMO *</label><input name="minimum" type="number" min="0" required value="${product.minimum??0}"></div>
     <div class="field full"><label>DESCRIÇÃO NA LOJA ONLINE</label><textarea name="description" maxlength="500" placeholder="Detalhes que ajudam o cliente a escolher">${esc(product.description || '')}</textarea></div>
+    <div class="field full"><label>FOTO DO PRODUTO</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="field-help">${product.photo ? `Foto atual: ${esc(product.photo.filename)}. Selecione outra para substituir.` : 'Anexe uma imagem JPG, PNG ou WebP de até 10 MB.'}</small></div>
     <label class="checkbox-field full"><input name="online" type="checkbox" ${product.online ? 'checked' : ''}> Publicar este produto na loja online quando houver estoque</label>
     ${formActions(product.id?'Salvar alterações':'Cadastrar produto')}</form>`);
-  document.querySelector('#product-form').addEventListener('submit', e=>{
+  document.querySelector('#product-form').addEventListener('submit', async e=>{
     e.preventDefault(); const form = new FormData(e.target); const data=Object.fromEntries(form);
-    const record={ id:product.id||uid('p'), name:data.name.trim(), sku:data.sku.trim().toUpperCase(), category:data.category.trim(), cost:Number(data.cost||0), price:Number(data.price), stock:Number(data.stock), minimum:Number(data.minimum), description:String(data.description || '').trim(), online:form.has('online') };
+    const record={ ...product, id:product.id||uid('p'), name:data.name.trim(), sku:data.sku.trim().toUpperCase(), category:data.category.trim(), cost:Number(data.cost||0), price:Number(data.price), stock:Number(data.stock), minimum:Number(data.minimum), description:String(data.description || '').trim(), online:form.has('online') };
+    delete record.imageUrl;
     if (state.products.some(item => item.id !== record.id && normalize(item.sku) === normalize(record.sku))) return toast('Já existe um produto cadastrado com este SKU.', 'error');
-    if(product.id) state.products=state.products.map(x=>x.id===product.id?record:x); else state.products.unshift(record);
-    recordActivity('product', `${product.id ? 'Atualizado' : 'Cadastrado'}: ${record.name}`);
-    saveState(); closeModal(); navigate('products'); toast(product.id?'Produto atualizado.':'Produto cadastrado.','success');
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    const file = data.photo;
+    let applied = false;
+    try {
+      if (file?.name) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) throw new Error('Envie uma foto JPG, PNG ou WebP de até 10 MB.');
+        const storageId = `product-photo-${crypto.randomUUID()}`;
+        await saveCompanyDocument(storageId, file, 'products');
+        record.photo = { storageId, filename: file.name };
+      }
+      if(product.id) state.products=state.products.map(x=>x.id===product.id?record:x); else state.products.unshift(record);
+      applied = true;
+      if (!saveState()) throw new Error('Sessão indisponível.');
+      await flushStateSave();
+      closeModal(); navigate('products'); toast(product.id?'Produto atualizado.':'Produto cadastrado.','success');
+    } catch (error) {
+      if (applied) state.products = product.id ? state.products.map(x=>x === record ? product : x) : state.products.filter(x=>x !== record);
+      toast(error.message || 'Não foi possível salvar o produto.', 'error');
+      button.disabled = false;
+    }
   });
 }
 function deviceModelModal() {
